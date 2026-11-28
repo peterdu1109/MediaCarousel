@@ -527,6 +527,24 @@ Check("PREFS: un compte ne rallume pas une rangee coupee par l'administrateur", 
 Check("PREFS: mais il peut masquer une rangee affichee", !coupee.ShowLocalRow);
 Check("PREFS: le panneau connait les rangees du serveur, avant les choix du compte",
     coupee.ServerRows.SequenceEqual(new[] { "ShowLocalRow" }));
+// Un ordre enregistre AVANT que l'administrateur range les sections de Jellyfin n'en cite
+// aucune : le script les renvoyait toutes sous les rangees.
+string? Ordre(bool gere, string serveurOrdre, string compte)
+{
+    var options = new ClientOptionsDto { ManageNativeSections = gere, RowOrder = serveurOrdre };
+    return UserPreferenceRules.Apply(options, new UserRowPreferences { RowOrder = compte }).RowOrder;
+}
+
+const string RangeAdmin = "native:resume,native:nextup,local,global,alltime,because,native:latestmedia";
+Check("ORDRE: les sections de Jellyfin gardent la place du serveur",
+    Ordre(true, RangeAdmin, "because,local,global") == "native:resume,native:nextup,because,local,global,native:latestmedia");
+Check("ORDRE: une rangee du compte absente du serveur est conservee",
+    Ordre(true, "native:resume,local", "genres,local") == "native:resume,genres,local");
+Check("ORDRE: un compte qui place les sections garde son ordre",
+    Ordre(true, RangeAdmin, "local,native:resume") == "local,native:resume");
+Check("ORDRE: sans gestion des sections, l'ordre du compte passe tel quel",
+    Ordre(false, RangeAdmin, "global,local") == "global,local");
+
 var accueilCoupe = new ClientOptionsDto { EnableHomeRows = false };
 UserPreferenceRules.Apply(accueilCoupe, new UserRowPreferences { EnableHomeRows = true });
 Check("PREFS: rangees coupees sur tout le serveur, un compte ne les rallume pas", !accueilCoupe.EnableHomeRows);

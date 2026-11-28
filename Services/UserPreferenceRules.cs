@@ -128,7 +128,7 @@ public static class UserPreferenceRules
         options.ShowStudioRow = options.ShowStudioRow && (preferences.ShowStudioRow ?? true);
         options.ShowGenreRows = options.ShowGenreRows && (preferences.ShowGenreRows ?? true);
         options.HideNativeSections = preferences.HideNativeSections ?? options.HideNativeSections;
-        options.RowOrder = preferences.RowOrder ?? options.RowOrder;
+        options.RowOrder = MergeOrder(options, preferences.RowOrder);
         options.HighlightColor = preferences.HighlightColor ?? options.HighlightColor;
         // Validée ici aussi, et pas seulement à l'enregistrement : le fichier peut porter
         // une valeur enregistrée par une version antérieure, sous d'autres bornes.
@@ -165,6 +165,54 @@ public static class UserPreferenceRules
         Add(options.ShowGenreRows, nameof(ClientOptionsDto.ShowGenreRows));
         return rows;
     }
+
+    /// <summary>
+    /// Donne l'ordre à appliquer à un compte.
+    /// </summary>
+    /// <remarks>
+    /// Quand l'administrateur range les sections de Jellyfin, un ordre qui n'en cite aucune a
+    /// été enregistré avant : le compte n'a rien choisi pour elles. Elles gardent la place du
+    /// serveur, et ses rangées se répartissent dans les places restantes, dans son ordre.
+    /// </remarks>
+    private static string MergeOrder(ClientOptionsDto options, string? account)
+    {
+        if (account is null)
+        {
+            return options.RowOrder;
+        }
+
+        var server = (options.RowOrder ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (!options.ManageNativeSections || !server.Any(IsNative) || account.Split(',').Any(IsNative))
+        {
+            return account;
+        }
+
+        var rows = new Queue<string>(account.Split(',', StringSplitOptions.RemoveEmptyEntries));
+        var merged = new List<string>();
+
+        foreach (var id in server)
+        {
+            if (IsNative(id))
+            {
+                merged.Add(id);
+            }
+            else if (rows.TryDequeue(out var row))
+            {
+                merged.Add(row);
+            }
+        }
+
+        // Les rangées restantes suivent la dernière rangée placée, avant les sections finales.
+        var after = merged.FindLastIndex(id => !IsNative(id));
+        merged.InsertRange(after < 0 ? merged.Count : after + 1, rows);
+
+        return string.Join(',', merged);
+    }
+
+    private static bool IsNative(string id)
+        => id.Trim().StartsWith("native:", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Retient les identifiants connus, sans doublon, dans l'ordre demandé.
