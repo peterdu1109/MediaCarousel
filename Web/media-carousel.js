@@ -720,12 +720,19 @@
                `emby-checkbox` attendent d'être enregistrés par le client, ce qui n'est
                garanti sur aucune page. Tout est donc en HTML nu, stylé ici.
                ------------------------------------------------------------------ */
-            /* Zone tactile d'au moins 44 px sans changer la mise en page : un cadre invisible déborde. */
-            '.mc-prefs-open{position:relative;margin-left:auto;border:0;background:transparent;color:inherit;',
-            'cursor:pointer;font-size:1.1em;line-height:1;padding:.2em .4em;border-radius:4px;',
-            'opacity:.55;transition:opacity var(--mc-dur) var(--mc-ease);}',
+            /* Le bouton règle tout l'accueil : à droite de l'en-tête, pas collé au titre d'une
+               rangée. Montré au survol de la rangée et au clavier ; toujours là au doigt, et
+               quand il est le seul accès. Zone tactile d'au moins 44 px : un cadre déborde. */
+            '.mc-row .mc-row-header{display:flex;align-items:center;}',
+            '.mc-prefs-open{position:relative;display:inline-flex;align-items:center;flex:0 0 auto;',
+            'margin:0 var(--mc-side-padding) 0 auto;border:1px solid rgba(128,128,128,.55);',
+            'background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:.85em;',
+            'line-height:1;padding:.45em .9em;border-radius:999px;',
+            'opacity:0;transition:opacity var(--mc-dur) var(--mc-ease);}',
+            '.mc-prefs-open svg{margin-right:.45em;}',
             '.mc-prefs-open::after{content:"";position:absolute;left:-12px;right:-12px;top:-12px;bottom:-12px;}',
-            '.mc-prefs-open:hover,.mc-prefs-open:focus{opacity:1;}',
+            '.mc-row:hover .mc-prefs-open,.mc-row.mc-prefs-only .mc-prefs-open{opacity:.8;}',
+            '.mc-row .mc-prefs-open:hover,.mc-row .mc-prefs-open:focus{opacity:1;}',
             '.mc-row.mc-prefs-only .sectionTitle{opacity:.6;font-size:1em;}',
             '.mc-prefs-open:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
             /* Pas de `gap` (Tizen) : des marges. */
@@ -875,7 +882,7 @@
             '--mc-scrim:rgba(0,0,0,.55);',
             '}',
 
-            '@media (hover:none){.mc-row .mc-arrow{display:none;}.mc-row .mc-seerr-zone{opacity:1;}}',
+            '@media (hover:none){.mc-row .mc-arrow{display:none;}.mc-row .mc-seerr-zone,.mc-row .mc-prefs-open{opacity:1;}}',
 
             '@media (prefers-reduced-motion:reduce){',
             '.verticalSection.mc-row,.mc-row .mc-skeleton .cardPadder{animation:none;}',
@@ -1350,6 +1357,7 @@
             'fb.never': 'Jamais vu',
             'fb.studio': 'Par studio',
             'prefs.open': 'Personnaliser mes rangées',
+            'prefs.openShort': 'Personnaliser',
             'prefs.title': 'Mes rangées',
             'prefs.hint': 'Ces choix ne valent que pour ce compte. « Réinitialiser » les efface et te ramène aux réglages du serveur.',
             'prefs.show': 'Afficher : {0}',
@@ -1460,6 +1468,7 @@
             'fb.never': 'Never watched',
             'fb.studio': 'By studio',
             'prefs.open': 'Customize my rows',
+            'prefs.openShort': 'Customize',
             'prefs.title': 'My rows',
             'prefs.hint': 'These choices only apply to this account. "Reset" clears them and returns you to the server settings.',
             'prefs.show': 'Show: {0}',
@@ -1504,8 +1513,9 @@
     };
 
     /** Roue dessinée : un emoji change d'aspect d'un téléphone à l'autre. Suit la couleur du texte. */
-    var GEAR_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false">'
-        + '<path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>';
+    // Des réglettes : un écrou à côté d'un titre semblait ne régler que cette rangée.
+    var TUNE_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false">'
+        + '<path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>';
 
     function uiLanguage() {
         var tag = (document.documentElement.getAttribute('lang') || '').toLowerCase();
@@ -4602,7 +4612,7 @@
         button.className = 'mc-prefs-open';
         button.title = t('prefs.open');
         button.setAttribute('aria-label', t('prefs.open'));
-        button.innerHTML = GEAR_ICON;
+        button.innerHTML = TUNE_ICON + '<span>' + t('prefs.openShort') + '</span>';
         button.addEventListener('click', function () {
             openPreferences(opts);
         });
@@ -4631,7 +4641,7 @@
         var tile = document.createElement('button');
         tile.type = 'button';
         tile.className = 'mc-prefs-tile';
-        tile.innerHTML = '<span class="mc-prefs-tile-icon" aria-hidden="true">' + GEAR_ICON + '</span>'
+        tile.innerHTML = '<span class="mc-prefs-tile-icon" aria-hidden="true">' + TUNE_ICON + '</span>'
             + '<span class="mc-prefs-tile-label">' + t('prefs.open') + '</span>';
         tile.addEventListener('click', function () {
             openPreferences(opts);

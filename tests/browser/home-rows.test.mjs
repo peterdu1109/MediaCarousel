@@ -876,6 +876,39 @@ const prefs = await prefsPage.evaluate(() => ({
   css: document.getElementById('mc-styles').textContent
 }));
 
+// EN-TETE — le bouton regle tout l'accueil : a droite de l'en-tete, nomme, montre au survol.
+const etatBouton = () => prefsPage.evaluate(() => {
+  const b = document.querySelector('.mc-prefs-open');
+  const entete = b.parentElement.getBoundingClientRect();
+  const titre = b.parentElement.querySelector('h2').getBoundingClientRect();
+  const r = b.getBoundingClientRect();
+  return { opacite: Number(getComputedStyle(b).opacity), texte: b.textContent.trim(),
+    aDroite: entete.right - r.right < entete.width * 0.08 && r.left - titre.right > 100,
+    nom: b.getAttribute('aria-label') };
+});
+await prefsPage.mouse.move(0, 0);
+await prefsPage.waitForTimeout(400);
+const boutonRepos = await etatBouton();
+await prefsPage.hover('.mc-row .mc-strip');
+await prefsPage.waitForTimeout(400);
+const boutonSurvol = await etatBouton();
+await prefsPage.mouse.move(0, 0);
+await prefsPage.focus('.mc-prefs-open');
+await prefsPage.waitForTimeout(400);
+const boutonFocus = await etatBouton();
+await prefsPage.evaluate(() => document.activeElement.blur());
+
+const doigt = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const doigtPage = await doigt.newPage();
+await doigtPage.addInitScript(() => { window.__allowPrefs = true; });
+await doigtPage.goto('file://' + path.join(here, 'home.html'));
+await doigtPage.evaluate(stub);
+await doigtPage.evaluate(script);
+await doigtPage.waitForSelector('.mc-prefs-open', { state: 'attached', timeout: 8000 });
+await doigtPage.waitForTimeout(500);
+const boutonTactile = await doigtPage.evaluate(() => Number(getComputedStyle(document.querySelector('.mc-prefs-open')).opacity));
+await doigt.close();
+
 // Ouverture, puis une ligne par rangee ordonnee.
 await prefsPage.click('.mc-prefs-open');
 const ouvert = await prefsPage.evaluate(() => {
@@ -3606,6 +3639,11 @@ check('D11: contraste force : le titre n est plus un texte transparent, interrup
   prefs.css.indexOf('text-fill-color:transparent') === -1 && /forced-colors:active[^@]*\.mc-seerr-toggle/.test(prefs.css), 'forced-colors');
 check('D11: le panneau Mes rangees a le rayon et le flou de la fenetre de demande',
   /\.mc-prefs\{[^}]*border-radius:16px/.test(prefs.css) && /\.mc-prefs-backdrop\{[^}]*backdrop-filter:blur\(8px\)/.test(prefs.css), 'prefs');
+check('EN-TETE: le bouton est a droite de l en-tete, loin du titre, et porte un nom',
+  boutonRepos.aDroite && boutonRepos.texte === 'Personnaliser' && boutonRepos.nom === 'Personnaliser mes rangées', boutonRepos);
+check('EN-TETE: a la souris, cache au repos, montre au survol de la rangee et au clavier',
+  boutonRepos.opacite === 0 && boutonSurvol.opacite > 0.5 && boutonFocus.opacite === 1, [boutonRepos, boutonSurvol, boutonFocus]);
+check('EN-TETE: au tactile, toujours visible', boutonTactile > 0.5, boutonTactile);
 check('D11: la roue des reglages est une icone dessinee, pas un emoji', prefs.roueSvg && !prefs.roueEmoji, { svg: prefs.roueSvg, emoji: prefs.roueEmoji });
 check('TV LISTE: le serveur, le profil et le dossier ont une liste a nous ; la liste native est cachee',
   listeAvant.boutons === 3 && listeAvant.natifCache && listeAvant.texte === 'Radarr' && !listeAvant.listeOuverte, listeAvant);
