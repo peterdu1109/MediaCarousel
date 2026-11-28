@@ -882,7 +882,7 @@ const etatBouton = () => prefsPage.evaluate(() => {
   const entete = b.parentElement.getBoundingClientRect();
   const titre = b.parentElement.querySelector('h2').getBoundingClientRect();
   const r = b.getBoundingClientRect();
-  return { opacite: Number(getComputedStyle(b).opacity), texte: b.textContent.trim(),
+  return { couleur: getComputedStyle(b).color, opacite: Number(getComputedStyle(b).opacity), texte: b.textContent.trim(),
     aDroite: entete.right - r.right < entete.width * 0.08 && r.left - titre.right > 100,
     nom: b.getAttribute('aria-label') };
 });
@@ -3643,6 +3643,8 @@ check('EN-TETE: le bouton est a droite de l en-tete, loin du titre, et porte un 
   boutonRepos.aDroite && boutonRepos.texte === 'Personnaliser' && boutonRepos.nom === 'Personnaliser mes rangées', boutonRepos);
 check('EN-TETE: a la souris, cache au repos, montre au survol de la rangee et au clavier',
   boutonRepos.opacite === 0 && boutonSurvol.opacite > 0.5 && boutonFocus.opacite === 1, [boutonRepos, boutonSurvol, boutonFocus]);
+check('EN-TETE: montre, le bouton est blanc plein sur fond sombre',
+  boutonSurvol.couleur === 'rgb(255, 255, 255)' && boutonSurvol.opacite === 1, boutonSurvol);
 check('EN-TETE: au tactile, toujours visible', boutonTactile > 0.5, boutonTactile);
 check('D11: la roue des reglages est une icone dessinee, pas un emoji', prefs.roueSvg && !prefs.roueEmoji, { svg: prefs.roueSvg, emoji: prefs.roueEmoji });
 check('TV LISTE: le serveur, le profil et le dossier ont une liste a nous ; la liste native est cachee',
