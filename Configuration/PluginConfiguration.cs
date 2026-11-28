@@ -311,9 +311,19 @@ public class PluginConfiguration : BasePluginConfiguration
     /// qu'une rangée classée occupe près du double d'une rangée ordinaire — sur un
     /// téléphone, une seule carte tient à l'écran. Descendre à 75 ou 55 resserre la rangée
     /// d'autant, le chevauchement suivant l'échelle.
-    /// L'affiche, elle, ne change jamais de taille : seul le chiffre bouge.
+    /// L'affiche ne change pas avec ce réglage : seul le chiffre bouge.
     /// </remarks>
     public int RankNumberScale { get; set; } = 100;
+
+    /// <summary>
+    /// Obtient ou définit la taille des rangées classées, affiche et chiffre ensemble, en
+    /// pourcentage de la taille des autres affiches.
+    /// </summary>
+    /// <remarks>
+    /// De 70 à 120, 100 par défaut : les affiches classées ont alors la taille de toutes les
+    /// autres. S'en écarter est un choix explicite.
+    /// </remarks>
+    public int RankRowScale { get; set; } = 100;
 
     /// <summary>
     /// Obtient ou définit une valeur indiquant si la rangée « parce que tu as regardé »

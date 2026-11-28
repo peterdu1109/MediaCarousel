@@ -97,6 +97,12 @@ public sealed class ClientOptionsDto
     /// <summary>Obtient ou définit la hauteur du chiffre, en pourcentage de l'affiche.</summary>
     public int RankNumberScale { get; set; } = 100;
 
+    /// <summary>
+    /// Obtient ou définit la taille des rangées classées, affiche et chiffre ensemble, en
+    /// pourcentage de la taille des autres affiches.
+    /// </summary>
+    public int RankRowScale { get; set; } = 100;
+
     /// <summary>Obtient ou définit une valeur indiquant si la rangée « parce que tu as regardé » est active.</summary>
     public bool ShowBecauseRow { get; set; }
 

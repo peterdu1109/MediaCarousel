@@ -545,6 +545,19 @@ Check("ORDRE: un compte qui place les sections garde son ordre",
 Check("ORDRE: sans gestion des sections, l'ordre du compte passe tel quel",
     Ordre(false, RangeAdmin, "global,local") == "global,local");
 
+// Taille des rangees classees : affiche et chiffre ensemble, de 70 a 120 %.
+int? Taille(int? valeur) => UserPreferenceRules.Sanitize(
+    new UserRowPreferences { ShowLocalRow = true, RankRowScale = valeur })?.RankRowScale;
+Check("TAILLE: une valeur dans les bornes est conservee", Taille(80) == 80 && Taille(120) == 120);
+Check("TAILLE: au-dela, ramenee a 120", Taille(300) == 120);
+Check("TAILLE: sous 70, ecartee", Taille(10) is null);
+Check("TAILLE: seule, elle suffit a faire une preference",
+    UserPreferenceRules.Sanitize(new UserRowPreferences { RankRowScale = 80 }) is not null);
+var tailles = new ClientOptionsDto();
+Check("TAILLE: 100 par defaut", tailles.RankRowScale == 100);
+UserPreferenceRules.Apply(tailles, new UserRowPreferences { RankRowScale = 80 });
+Check("TAILLE: le choix du compte l'emporte", tailles.RankRowScale == 80);
+
 var accueilCoupe = new ClientOptionsDto { EnableHomeRows = false };
 UserPreferenceRules.Apply(accueilCoupe, new UserRowPreferences { EnableHomeRows = true });
 Check("PREFS: rangees coupees sur tout le serveur, un compte ne les rallume pas", !accueilCoupe.EnableHomeRows);

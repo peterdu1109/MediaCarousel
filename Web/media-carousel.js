@@ -218,8 +218,8 @@
         return false;
     }
 
-    function injectStyles(accent, rankScale) {
-        var css = buildCss(accent, rankScale);
+    function injectStyles(accent, rankScale, rowScale) {
+        var css = buildCss(accent, rankScale, rowScale);
         var existing = document.getElementById(STYLE_ID);
 
         if (existing) {
@@ -274,6 +274,20 @@
     }
 
     /**
+     * Taille des rangées classées, affiche et chiffre ensemble : 1 pour la taille des autres
+     * affiches. Doit rester synchronisé avec PluginConfiguration.RankRowScale.
+     */
+    function normalizeRowScale(percent) {
+        var value = Number(percent);
+
+        if (!isFinite(value) || value <= 0) {
+            return 1;
+        }
+
+        return Math.min(120, Math.max(70, Math.round(value))) / 100;
+    }
+
+    /**
      * Texte lisible sur la couleur d'accent : noir ou blanc, celui qui contraste le plus
      * (luminance relative WCAG). Un blanc fixe devenait illisible sur un accent clair, jaune
      * ou cyan par exemple. Valeur déjà validée par safeAccent : #rgb, #rgba, #rrggbb ou #rrggbbaa.
@@ -301,7 +315,7 @@
         return 1.05 / (l + 0.05) >= 4.5 ? '#fff' : '#000';
     }
 
-    function buildCss(accent, rankScale) {
+    function buildCss(accent, rankScale, rowScale) {
         var scale = rankScale || DEFAULT_RANK_SCALE;
 
         return [
@@ -321,7 +335,9 @@
                `--mc-cardWidth` supposerait de connaitre le modele de boite, le padding de
                `.card` et la marge de `.cardBox`, que chaque theme redefinit. Le repli ne
                sert que si la page ne contient aucune affiche de reference. */
-            '--mc-poster-width:var(--mc-measured,calc(var(--cardWidth,15.5vw) - 1.95em));',
+            // La taille choisie s'applique à la mesure : à 1, l'affiche classée égale les autres.
+            '--mc-poster-width:calc(var(--mc-measured,calc(var(--cardWidth,15.5vw) - 1.95em)) * '
+                + (rowScale || 1) + ');',
 
             '--mc-scrim:rgba(0,0,0,.45);',
             '}',
@@ -1341,6 +1357,7 @@
             'prefs.down': 'Descendre : {0}',
             'prefs.color': 'Couleur d’accentuation',
             'prefs.scale': 'Taille du chiffre',
+            'prefs.rowScale': 'Taille des rangées classées',
             'prefs.hide': 'Masquer les sections de Jellyfin',
             'prefs.save': 'Enregistrer',
             'prefs.reset': 'Réinitialiser',
@@ -1450,6 +1467,7 @@
             'prefs.down': 'Move down: {0}',
             'prefs.color': 'Accent color',
             'prefs.scale': 'Number size',
+            'prefs.rowScale': 'Ranked row size',
             'prefs.hide': 'Hide Jellyfin sections',
             'prefs.save': 'Save',
             'prefs.reset': 'Reset',
@@ -4187,6 +4205,12 @@
             + Math.round(normalizeRankScale(opts.RankNumberScale) * 100) + '">'
             + '</div>'
             + '<div class="mc-prefs-field mc-prefs-band">'
+            + '<div class="mc-prefs-field-head"><label for="mc-prefs-row-scale">' + t('prefs.rowScale') + '</label>'
+            + '<output id="mc-prefs-row-scale-value" for="mc-prefs-row-scale"></output></div>'
+            + '<input type="range" id="mc-prefs-row-scale" class="focusable" min="70" max="120" step="10" value="'
+            + Math.round(normalizeRowScale(opts.RankRowScale) * 100) + '">'
+            + '</div>'
+            + '<div class="mc-prefs-field mc-prefs-band">'
             + '<label class="mc-prefs-switch">'
             + '<input type="checkbox" class="mc-prefs-toggle" id="mc-prefs-hide"'
             + (opts.HideNativeSections ? ' checked' : '') + '>'
@@ -4265,12 +4289,14 @@
 
     /** La valeur du curseur, en clair à côté de son nom. */
     function showScale(backdrop) {
-        var range = backdrop.querySelector('#mc-prefs-scale');
-        var output = backdrop.querySelector('#mc-prefs-scale-value');
+        ['mc-prefs-scale', 'mc-prefs-row-scale'].forEach(function (id) {
+            var range = backdrop.querySelector('#' + id);
+            var output = backdrop.querySelector('#' + id + '-value');
 
-        if (range && output) {
-            output.textContent = range.value + ' %';
-        }
+            if (range && output) {
+                output.textContent = range.value + ' %';
+            }
+        });
     }
 
     /**
@@ -4432,7 +4458,7 @@
         backdrop.addEventListener('input', function (event) {
             if (event.target.id === 'mc-prefs-color') {
                 pickAccent(backdrop, event.target.value);
-            } else if (event.target.id === 'mc-prefs-scale') {
+            } else if (event.target.type === 'range') {
                 showScale(backdrop);
             }
         });
@@ -4528,6 +4554,7 @@
             RowOrder: '',
             HighlightColor: backdrop.querySelector('#mc-prefs-color').value,
             RankNumberScale: parseInt(backdrop.querySelector('#mc-prefs-scale').value, 10),
+            RankRowScale: parseInt(backdrop.querySelector('#mc-prefs-row-scale').value, 10),
             HideNativeSections: backdrop.querySelector('#mc-prefs-hide').checked
         };
 
@@ -4693,7 +4720,7 @@
             rankScale = normalizeRankScale(opts.RankNumberScale);
             seerrEnabled = opts.SeerrRequests === true;
             seerrAdvanced = seerrEnabled && opts.SeerrAdvanced === true;
-            injectStyles(opts.HighlightColor, rankScale);
+            injectStyles(opts.HighlightColor, rankScale, normalizeRowScale(opts.RankRowScale));
             onLightBackground = isLightBackground();
 
             var natives = opts.ManageNativeSections === true

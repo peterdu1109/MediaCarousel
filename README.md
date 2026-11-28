@@ -47,7 +47,7 @@ Media Carousel adds ranked rows under your libraries, like on streaming platform
 *   **Worldwide Top 10**: the trends from **TMDB** or **Trakt**, matched to your library. One row for movies and one for series if you like.
 *   **Seerr requests**: a **Request** button on the titles you don't have yet (Jellyseerr, Overseerr). The request goes out under each user's own Seerr account, as in Jellyfin Enhanced.
 *   **Rows from your library**: all-time most watched, back this week, never watched, because you watched, by studio, by genre. Content from channel plugins stays out of them.
-*   **Rows per account**: everyone can choose their rows, their order, the color and the size of the numbers. The admin can turn this off.
+*   **Rows per account**: everyone can choose their rows, their order, the color, the size of the numbers and of the ranked rows. The admin can turn this off.
 *   **Fits your theme**: real Jellyfin cards, same size, spacing and fonts as the native rows, ElegantFin included. Nothing native is removed.
 *   **Remote control**: on TV, one stop per card, a visible selection, Back closes the windows.
 *   **Permissions respected**: everyone only sees the libraries and ratings they are allowed.
@@ -92,6 +92,7 @@ Go to **Dashboard → Plugins → Media Carousel**. The page is in French or Eng
 | **Offer requests to Seerr** | `off` | With the **Seerr address** (as seen from the Jellyfin server) and the **Seerr API key**. |
 | **Accent color** | `#775BF4` | Color of the numbers on hover and of the selection. |
 | **Number size (%)** | `100` | Below 100, the row gets narrower. The posters don't change. |
+| **Ranked row size (%)** | `100` | From 70 to 120: posters and numbers of the ranked rows grow or shrink together. At 100, the posters match the other rows. |
 | **Let each account set up its home page** | `on` | The **Personnaliser mes rangées** panel on the home page (its text is in French). **Reset every account to the server settings** erases the choices of every account. |
 | **Also create a collection per ranking** | `off` | For apps without the rows, such as Kodi. The rank order is kept. |
 
@@ -158,7 +159,7 @@ Media Carousel ajoute sous tes bibliothèques des rangées classées, comme sur 
 *   **Top 10 mondial** : les tendances de **TMDB** ou de **Trakt**, rapprochées de ta bibliothèque. Une rangée pour les films et une pour les séries si tu veux.
 *   **Demandes à Seerr** : un bouton **Demander** sur les titres que tu n'as pas encore (Jellyseerr, Overseerr). La demande part au nom du compte Seerr de chacun, comme dans Jellyfin Enhanced.
 *   **Rangées tirées de ta bibliothèque** : les plus regardés de tous les temps, de retour cette semaine, jamais vu, parce que tu as regardé, par studio, par genre. Le contenu des plugins de chaînes en reste exclu.
-*   **Rangées par compte** : chacun choisit ses rangées, leur ordre, la couleur et la taille des chiffres. L'administrateur peut le désactiver.
+*   **Rangées par compte** : chacun choisit ses rangées, leur ordre, la couleur, la taille des chiffres et celle des rangées classées. L'administrateur peut le désactiver.
 *   **S'accorde à ton thème** : de vraies cartes Jellyfin, avec la taille, les marges et la police des rangées natives, ElegantFin compris. Rien de natif n'est retiré.
 *   **À la télécommande** : sur la télé, un arrêt par carte, la sélection bien visible, Retour ferme les fenêtres.
 *   **Droits respectés** : chacun ne voit que les bibliothèques et les classifications qui lui sont permises.
@@ -203,6 +204,7 @@ Va dans **Tableau de bord → Extensions → Media Carousel**. La page est en fr
 | **Proposer les demandes à Seerr** | `désactivé` | Avec l'**Adresse de Seerr** (vue depuis le serveur Jellyfin) et la **Clé d'API de Seerr**. |
 | **Couleur d'accentuation** | `#775BF4` | Couleur des chiffres au survol et de la sélection. |
 | **Taille du chiffre (%)** | `100` | En dessous de 100, la rangée se resserre. Les affiches ne changent pas. |
+| **Taille des rangées classées (%)** | `100` | De 70 à 120 : affiches et chiffres des rangées classées grandissent ou rétrécissent ensemble. À 100, les affiches ont la taille des autres rangées. |
 | **Laisser chaque compte régler son accueil** | `activé` | Le panneau **Personnaliser mes rangées** sur l'accueil. **Remettre tous les comptes aux réglages du serveur** efface les choix de tous les comptes. |
 | **Créer aussi une collection par classement** | `désactivé` | Pour les applis sans les rangées, comme Kodi. L'ordre du classement est gardé. |
 

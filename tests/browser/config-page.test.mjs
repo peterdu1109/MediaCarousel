@@ -35,7 +35,7 @@ await page.addInitScript(() => {
     LocalCollectionName: 'Top 10 du serveur', GlobalCollectionName: 'Top 10 mondial',
     // Un vrai serveur a toujours ces valeurs : sans elles, le formulaire du banc serait
     // invalide, ce que le bouton « Recalculer maintenant » refuse désormais d'enregistrer.
-    AllTimeRowSize: 10, BecauseRowSize: 20, RankNumberScale: 100,
+    AllTimeRowSize: 10, BecauseRowSize: 20, RankNumberScale: 100, RankRowScale: 90,
     AllowUserPreferences: true
   };
   window.ApiClient = {
@@ -985,6 +985,8 @@ check('CHAINE: la case n est plus sur la page, mais le reglage reste actif a l e
   saved.ExcludeChannelContent === true, saved.ExcludeChannelContent);
 check('enregistrement : champ replie sous Reglages avances conserve',
   saved.CandidatesPerUser === 100 && JSON.stringify(saved.ExcludedLibraryIds) === '[]', saved.CandidatesPerUser);
+check('TAILLE: le champ relit la taille des rangees classees et l enregistre',
+  saved.RankRowScale === 90, saved.RankRowScale);
 check('retour utilisateur apres enregistrement', feedbackAfterSave.startsWith('Réglages enregistrés'), feedbackAfterSave);
 check('recalcul declenche une seule requete', refresh.calls === 1, refresh.calls);
 check('retour utilisateur apres recalcul', refresh.feedback.startsWith('Recalcul lancé en arrière-plan'), refresh.feedback);

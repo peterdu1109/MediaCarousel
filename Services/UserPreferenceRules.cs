@@ -56,6 +56,16 @@ public static class UserPreferenceRules
     /// </summary>
     public const int MaxRankScale = 100;
 
+    /// <summary>
+    /// Plus petite taille d'une rangée classée, en pourcentage.
+    /// </summary>
+    public const int MinRowScale = 70;
+
+    /// <summary>
+    /// Plus grande taille d'une rangée classée, en pourcentage.
+    /// </summary>
+    public const int MaxRowScale = 120;
+
     private static readonly Regex ColorPattern = new(
         "^#[0-9a-fA-F]{3,8}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -89,7 +99,8 @@ public static class UserPreferenceRules
             HideNativeSections = preferences.HideNativeSections,
             RowOrder = SanitizeOrder(preferences.RowOrder),
             HighlightColor = SanitizeColor(preferences.HighlightColor),
-            RankNumberScale = SanitizeScale(preferences.RankNumberScale)
+            RankNumberScale = SanitizeScale(preferences.RankNumberScale),
+            RankRowScale = SanitizeRowScale(preferences.RankRowScale)
         };
 
         return clean.IsEmpty() ? null : clean;
@@ -133,6 +144,7 @@ public static class UserPreferenceRules
         // Validée ici aussi, et pas seulement à l'enregistrement : le fichier peut porter
         // une valeur enregistrée par une version antérieure, sous d'autres bornes.
         options.RankNumberScale = SanitizeScale(preferences.RankNumberScale) ?? options.RankNumberScale;
+        options.RankRowScale = SanitizeRowScale(preferences.RankRowScale) ?? options.RankRowScale;
 
         return options;
     }
@@ -256,4 +268,7 @@ public static class UserPreferenceRules
     /// </remarks>
     private static int? SanitizeScale(int? value)
         => value is null || value.Value < MinRankScale ? null : Math.Min(value.Value, MaxRankScale);
+
+    private static int? SanitizeRowScale(int? value)
+        => value is null || value.Value < MinRowScale ? null : Math.Min(value.Value, MaxRowScale);
 }

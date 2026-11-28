@@ -61,6 +61,11 @@ public sealed class UserRowPreferences
     public int? RankNumberScale { get; set; }
 
     /// <summary>
+    /// Obtient ou définit la taille des rangées classées choisie par le compte.
+    /// </summary>
+    public int? RankRowScale { get; set; }
+
+    /// <summary>
     /// Indique si ces préférences ne portent plus aucun choix.
     /// </summary>
     /// <remarks>
@@ -81,5 +86,6 @@ public sealed class UserRowPreferences
             && HideNativeSections is null
             && RowOrder is null
             && HighlightColor is null
-            && RankNumberScale is null;
+            && RankNumberScale is null
+            && RankRowScale is null;
 }

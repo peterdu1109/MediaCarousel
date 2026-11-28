@@ -633,6 +633,11 @@
                                        data-i18n-label="rankScale" required aria-describedby="hintRankScale" />
                                 <div class="fieldDescription" id="hintRankScale" data-i18n="hintRankScale"></div>
                             </div>
+                            <div class="inputContainer">
+                                <input is="emby-input" type="number" id="RankRowScale" min="70" max="120" step="10"
+                                       data-i18n-label="rowScale" required aria-describedby="hintRowScale" />
+                                <div class="fieldDescription" id="hintRowScale" data-i18n="hintRowScale"></div>
+                            </div>
                         </div>
                         <div class="checkboxContainer">
                             <label class="emby-checkbox-label">
@@ -774,7 +779,7 @@
                     'GenreRowCount', 'GenreRowItemCount',
                     'ReturningRowDays', 'ReturningRowSize', 'NeverPlayedRowSize', 'BecauseRowSize',
                     'AllTimeRowSize',
-                    'RankNumberScale'
+                    'RankNumberScale', 'RankRowScale'
                 ];
                 // Seul reglage a virgule : parseInt le tronquerait a 7.
                 var decimals = ['NeverPlayedMinRating'];
@@ -885,6 +890,8 @@
                         hintColor: 'Elle entoure le chiffre au survol et la carte sélectionnée.',
                         rankScale: 'Taille du chiffre (%)',
                         hintRankScale: 'À 100, comme sur Netflix. Plus bas, la rangée se resserre.',
+                        rowScale: 'Taille des rangées classées (%)',
+                        hintRowScale: 'Affiche et chiffre ensemble. À 100, comme les autres affiches.',
                         userPrefs: 'Laisser chaque compte régler son accueil',
                         hintUserPrefs: 'Chacun choisit ses rangées, leur ordre et la couleur depuis un bouton sur l\'accueil.',
                         advanced: 'Réglages avancés',
@@ -1089,6 +1096,8 @@
                         hintColor: 'It outlines the number on hover and the selected card.',
                         rankScale: 'Number size (%)',
                         hintRankScale: 'At 100, like Netflix. Lower, the row gets tighter.',
+                        rowScale: 'Ranked row size (%)',
+                        hintRowScale: 'Poster and number together. At 100, same as other posters.',
                         userPrefs: 'Let each account set up its home page',
                         hintUserPrefs: 'Everyone picks their rows, their order and the color from a button on the home page.',
                         advanced: 'Advanced settings',

@@ -1433,6 +1433,7 @@ const serveurParCompte = () => {
         const o = {
           EnableHomeRows: true, ShowLocalRow: true, LocalRowTitle: 'Top 10 du serveur',
           LocalRowSize: 10, RankNumberScale: 100, AllowUserPreferences: true,
+          RankRowScale: window.__tailleServeur,
           HighlightColor: window.__user === 'A' ? '#ff0000' : '#775BF4'
         };
         // Comme UserPreferenceRules.Apply : un compte masque, il ne rallume pas.
@@ -1443,6 +1444,7 @@ const serveurParCompte = () => {
         const choix = window.__prefs[window.__user];
         if (choix) {
           bascules.forEach((b) => { if (choix[b] != null) { o[b] = o[b] === true && choix[b]; } });
+          if (choix.RankRowScale != null) { o.RankRowScale = choix.RankRowScale; }
           if (choix.RankNumberScale != null && choix.RankNumberScale >= 40) {
             o.RankNumberScale = Math.min(choix.RankNumberScale, 100);
           }
@@ -1524,6 +1526,40 @@ const curseurApres = await curseur.evaluate(() => ({
   chiffre: document.querySelector('.mc-ranked .mc-rank').getBoundingClientRect().height
 }));
 await curseur.close();
+
+// TAILLE DES RANGEES CLASSEES — affiche et chiffre ensemble, le reste de la page ne bouge pas.
+async function mesureTaille(valeur) {
+  const vue = await pageAudit({ avant: valeur === undefined ? undefined : `window.__tailleServeur = ${valeur}` });
+  await vue.waitForSelector('.mc-ranked');
+  await vue.waitForTimeout(400);
+  const mesure = await vue.evaluate(() => {
+    const boite = (s) => document.querySelector(s).getBoundingClientRect();
+    const col = boite('.mc-ranked .mc-rank-col');
+    const carte = boite('.mc-ranked');
+    return { affiche: col.width, chiffre: boite('.mc-ranked .mc-rank').height,
+      dedans: col.right <= carte.right + 0.5, temoin: boite('.mc-probe .cardScalable').width };
+  });
+  return { vue, mesure };
+}
+const taille100 = await mesureTaille(undefined);
+const taille80 = await mesureTaille(80);
+const taille120 = await mesureTaille(120);
+const tailleHors = await mesureTaille(500);
+await taille80.vue.click('.mc-prefs-open');
+const tailleCurseur = await taille80.vue.evaluate(() => {
+  const c = document.querySelector('#mc-prefs-row-scale');
+  if (!c) { return null; }
+  const lu = { valeur: c.value, min: c.min, max: c.max, affichee: document.querySelector('#mc-prefs-row-scale-value').textContent };
+  c.value = '90';
+  c.dispatchEvent(new Event('input', { bubbles: true }));
+  lu.apres = document.querySelector('#mc-prefs-row-scale-value').textContent;
+  lu.pas = c.step;
+  return lu;
+});
+await taille80.vue.click('.mc-prefs-save');
+await taille80.vue.waitForTimeout(600);
+const tailleEnvoyee = await taille80.vue.evaluate(() => window.__prefs.A && window.__prefs.A.RankRowScale);
+for (const t of [taille100, taille80, taille120, tailleHors]) { await t.vue.close(); }
 
 // CONNEXION TARDIVE — l'ecran de connexion reste affiche une minute avant que le compte
 // se connecte. L'horloge est simulee : la minute passe en un instant. `runFor` et non
@@ -2424,9 +2460,9 @@ const arret = () => tvNav.evaluate(() => {
 });
 const nbRangees = await tvNav.evaluate(() => document.querySelectorAll('.mc-prefs li').length);
 const descente = [await arret()];
-for (let i = 0; i < nbRangees + 3; i++) { await tvNav.keyboard.press('ArrowDown'); descente.push(await arret()); }
+for (let i = 0; i < nbRangees + 4; i++) { await tvNav.keyboard.press('ArrowDown'); descente.push(await arret()); }
 const montee = [];
-for (let i = 0; i < 4; i++) { await tvNav.keyboard.press('ArrowUp'); montee.push(await arret()); }
+for (let i = 0; i < 5; i++) { await tvNav.keyboard.press('ArrowUp'); montee.push(await arret()); }
 // Gauche/Droite dans la bande des pastilles, sans en sortir.
 await tvNav.focus('.mc-prefs-swatch');
 const nbPastilles = await tvNav.evaluate(() => document.querySelectorAll('.mc-prefs-swatch').length);
@@ -3062,6 +3098,17 @@ check('RANG: il commence AVANT l affiche et son pied tombe sur celui de l affich
 // La hauteur du chiffre est un REGLAGE — `RankNumberScale`, 100 % par defaut : le chiffre
 // fait toute la hauteur de l'affiche, la proportion de Netflix. Descendre resserre la
 // rangee. L'affiche, elle, ne bouge jamais : seul le chiffre suit.
+const pres = (a, b) => Math.abs(a - b) < 0.02;
+check('TAILLE: a 100 % l affiche garde la taille des autres', Math.abs(taille100.mesure.affiche - taille100.mesure.temoin) < 0.6, taille100.mesure);
+check('TAILLE: a 80 et 120 % l affiche et le chiffre suivent ensemble',
+  [[taille80, 0.8], [taille120, 1.2]].every(([t, f]) => pres(t.mesure.affiche / taille100.mesure.affiche, f)
+    && pres(t.mesure.chiffre / taille100.mesure.chiffre, f) && t.mesure.dedans),
+  [taille100.mesure, taille80.mesure, taille120.mesure]);
+check('TAILLE: les autres cartes ne bougent pas', pres(taille80.mesure.temoin / taille100.mesure.temoin, 1), taille80.mesure);
+check('TAILLE: une valeur hors bornes est ramenee a 120 %', pres(tailleHors.mesure.affiche / taille100.mesure.affiche, 1.2), tailleHors.mesure);
+check('TAILLE: le panneau regle de 70 a 120 %, affiche la valeur et l enregistre',
+  tailleCurseur && tailleCurseur.valeur === '80' && tailleCurseur.min === '70' && tailleCurseur.max === '120' && tailleCurseur.pas === '10'
+    && tailleCurseur.affichee === '80 %' && tailleCurseur.apres === '90 %' && tailleEnvoyee === 90, { tailleCurseur, tailleEnvoyee });
 check('RANG: le chiffre fait la hauteur de l affiche, la valeur par defaut',
   rank.coverage > 0.95 && rank.coverage < 1.05, rank.coverage);
 check('RANG: la police du chiffre est posee, jamais heritee',
@@ -3441,10 +3488,10 @@ check('ANDROID TV: Retour (retour d historique) ferme le panneau, focus sur la t
   etapePrise === true && retourAndroid.panneau === 0 && retourAndroid.focus && retourAndroid.hash === '',
   { etapePrise, retourAndroid });
 check('TV: Bas depuis la derniere rangee visite pastilles, curseur, case Masquer puis le pied (aucun saut)',
-  descente.slice(-4).join('|') === 'pastille|mc-prefs-scale|mc-prefs-hide|pied:reset'
+  descente.slice(-5).join('|') === 'pastille|mc-prefs-scale|mc-prefs-row-scale|mc-prefs-hide|pied:reset'
     && descente[nbRangees - 1].indexOf('rangee:') === 0 && descente[nbRangees] === 'pastille', descente);
 check('TV: Haut remonte le meme chemin',
-  montee.slice(0, 3).join('|') === 'mc-prefs-hide|mc-prefs-scale|pastille' && montee[3].indexOf('rangee:') === 0, montee);
+  montee.slice(0, 4).join('|') === 'mc-prefs-hide|mc-prefs-row-scale|mc-prefs-scale|pastille' && montee[4].indexOf('rangee:') === 0, montee);
 check('TV: Gauche/Droite se deplacent entre pastilles sans en sortir',
   droite.slice(0, nbPastilles - 1).every((v, i) => v === i + 1) && droite[nbPastilles - 1] === nbPastilles - 1 && gaucheIdx === nbPastilles - 2, { droite, gaucheIdx, nbPastilles });
 check('TV: OK sur une pastille la choisit (une seule choisie, couleur et accent suivent)',
@@ -3511,7 +3558,7 @@ check('LANGUE: une autre langue (de) donne l anglais, fr-CA garde le francais',
 check('LANGUE: lang="en", le panneau Mes rangees',
   enOuverture.titre === 'Customize my rows' && enOuverture.nom === 'Customize my rows'
     && enPanneau.titre === 'My rows' && enPanneau.boutons.join('|') === 'Save|Reset|Close'
-    && enPanneau.etiquettes.join('|') === 'Accent color|Number size|Hide Jellyfin sections'
+    && enPanneau.etiquettes.join('|') === 'Accent color|Number size|Ranked row size|Hide Jellyfin sections'
     && /^These choices only apply to this account\./.test(enPanneau.indice)
     && enPanneau.rangee === 'Server top' && enPanneau.afficher === 'Show: Server top'
     && enPanneau.monter === 'Move up: Server top', { enOuverture, enPanneau });

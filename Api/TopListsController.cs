@@ -204,6 +204,7 @@ public class TopListsController : ControllerBase
             AllTimeRowTitle = config.AllTimeRowTitle,
             AllTimeRowSize = config.AllTimeRowSize,
             RankNumberScale = config.RankNumberScale,
+            RankRowScale = config.RankRowScale,
             ShowBecauseRow = config.EnableBecauseRow,
             BecauseRowTitle = config.BecauseRowTitle,
             BecauseRowSize = config.BecauseRowSize,
