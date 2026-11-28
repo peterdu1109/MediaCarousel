@@ -93,7 +93,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>
     /// Obtient ou définit une valeur indiquant si le contenu servi par les plugins de chaîne
-    /// (XFusion et les autres passerelles IPTV) est écarté de toutes les rangées.
+    /// (passerelles IPTV, par exemple) est écarté de toutes les rangées.
     /// </summary>
     /// <remarks>
     /// <para>

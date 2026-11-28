@@ -32,7 +32,7 @@ public static class LibraryFilter
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(excludedLibraries);
 
-        // Contenu servi par un plugin de chaîne — XFusion et les autres passerelles IPTV.
+        // Contenu servi par un plugin de chaîne, par exemple une passerelle IPTV.
         // `ChannelId` en est le seul marqueur fiable : ces éléments entrent en base comme des
         // `Movie` et des `Episode` ordinaires, exactement les types que les classements
         // interrogent, et ils ne se distinguent ni par leur chemin ni par leur type.

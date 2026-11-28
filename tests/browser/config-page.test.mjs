@@ -411,7 +411,7 @@ const ordreApresClic = await ordreRangees();
 
 // JELLYFIN ENHANCED — idees reprises le 2026-10-25 : aide masquable, recherche, chiffres qui
 // menent a leur reglage, remise de tous les comptes aux reglages du serveur. Et la barre
-// d'enregistrement de XFusion, visible seulement quand un reglage attend.
+// d'enregistrement, visible seulement quand un reglage attend.
 const idees = await page.evaluate(async () => {
   const q = (s) => document.querySelector(s);
   const pause = (ms) => new Promise(r => setTimeout(r, ms));
@@ -978,7 +978,7 @@ check('enregistrement : champ d un bloc masque conserve', saved.MinItemsPerGenre
 check('enregistrement : la cle d API est conservee', saved.GlobalTopApiKey === 'secret', saved.GlobalTopApiKey);
 check('aucun champ du formulaire n est orphelin des tableaux',
   orphelins.length === 0, orphelins);
-// Le contenu des plugins de chaine (XFusion, IPTV) est ecarte par defaut : la case doit
+// Le contenu des plugins de chaine (IPTV) est ecarte par defaut : la case doit
 // etre relue puis reenregistree telle quelle, sans quoi une sauvegarde la remettrait a
 // false et les catalogues IPTV reviendraient dans les rangees sans avertissement.
 check('CHAINE: la case n est plus sur la page, mais le reglage reste actif a l enregistrement',

@@ -14,7 +14,7 @@
             <div class="content-primary">
 
                 <style>
-                    /* Même famille que les pages de NotifySync et de XFusion : en-tête en carte,
+                    /* Même famille que la page de NotifySync : en-tête en carte,
                        sommaire « Aller à », bloc d'état en grille, panneaux titrés d'une icône, barre
                        d'enregistrement flottante. Les gris sont des rgba(128,128,128,α) pour rester
                        lisibles sur les thèmes clairs comme sombres ; seules les couleurs de sens
@@ -59,7 +59,7 @@
                     #mediaCarouselConfigPage.mcCfg-nohints .mcCfg-group-hint,
                     #mediaCarouselConfigPage.mcCfg-nohints .mcCfg-intro { display: none; }
 
-                    /* Sommaire « Aller à » : celui de XFusion, des pastilles qui passent à la ligne. */
+                    /* Sommaire « Aller à » : des pastilles qui passent à la ligne. */
                     .mcCfg-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 16px;
                         padding: 8px 12px; border: 1px solid var(--mc-line-soft); border-radius: var(--mc-radius);
                         background: var(--mc-surface); }
@@ -182,7 +182,7 @@
                     .mcCfg-advanced > summary { cursor: pointer; font-weight: 600; font-size: 1.18em; padding-bottom: 8px; }
                     .mcCfg-advanced[open] > summary { margin-bottom: 4px; }
 
-                    /* Barre d'enregistrement : celle de XFusion, montrée seulement quand un réglage
+                    /* Barre d'enregistrement : montrée seulement quand un réglage
                        attend d'être enregistré. Fixe, pour ne rien décaler en apparaissant. */
                     .mcCfg-savebar { position: fixed; left: 50%; bottom: 1.4rem; z-index: 120; display: flex; gap: 18px;
                         align-items: center; max-width: calc(100vw - 2rem); padding: 10px 12px 10px 18px;
@@ -741,7 +741,7 @@
 
                     </details>
 
-                    <!-- Celle de XFusion : visible seulement quand un réglage attend d'être enregistré. -->
+                    <!-- Barre visible seulement quand un réglage attend d'être enregistré. -->
                     <div class="mcCfg-savebar" id="mcSaveBar" aria-hidden="true">
                         <div class="mcCfg-savebar-state"><span data-i18n="unsaved"></span></div>
                         <button is="emby-button" type="submit" class="raised button-submit" id="mcSaveButton">
@@ -1382,7 +1382,7 @@
                 // Sommaire et barre d'enregistrement
                 // ----------------------------------------------------------
 
-                /* Une pastille par panneau visible, comme le sommaire de XFusion. Des boutons et
+                /* Une pastille par panneau visible. Des boutons et
                    non des liens « #… » : Jellyfin route sur le fragment, un ancrage ferait quitter
                    la page. Refait à chaque changement : un panneau masqué n'y figure pas. */
                 function buildNav() {

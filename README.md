@@ -46,7 +46,7 @@ Media Carousel adds ranked rows under your libraries, like on streaming platform
 *   **Server Top 10**: what your users really watch. With the **Playback Reporting** plugin, a person counts after 5 minutes of viewing. Episodes count for their series.
 *   **Worldwide Top 10**: the trends from **TMDB** or **Trakt**, matched to your library. One row for movies and one for series if you like.
 *   **Seerr requests**: a **Request** button on the titles you don't have yet (Jellyseerr, Overseerr). The request goes out under each user's own Seerr account, as in Jellyfin Enhanced.
-*   **Rows from your library**: all-time most watched, back this week, never watched, because you watched, by studio, by genre. Content from channel plugins, such as XFusion, stays out of them.
+*   **Rows from your library**: all-time most watched, back this week, never watched, because you watched, by studio, by genre. Content from channel plugins stays out of them.
 *   **Rows per account**: everyone can choose their rows, their order, the color and the size of the numbers. The admin can turn this off.
 *   **Fits your theme**: real Jellyfin cards, same size, spacing and fonts as the native rows, ElegantFin included. Nothing native is removed.
 *   **Remote control**: on TV, one stop per card, a visible selection, Back closes the windows.
@@ -157,7 +157,7 @@ Media Carousel ajoute sous tes bibliothèques des rangées classées, comme sur 
 *   **Top 10 du serveur** : ce que tes utilisateurs regardent vraiment. Avec le plugin **Playback Reporting**, une personne compte après 5 minutes de visionnage. Les épisodes comptent pour leur série.
 *   **Top 10 mondial** : les tendances de **TMDB** ou de **Trakt**, rapprochées de ta bibliothèque. Une rangée pour les films et une pour les séries si tu veux.
 *   **Demandes à Seerr** : un bouton **Demander** sur les titres que tu n'as pas encore (Jellyseerr, Overseerr). La demande part au nom du compte Seerr de chacun, comme dans Jellyfin Enhanced.
-*   **Rangées tirées de ta bibliothèque** : les plus regardés de tous les temps, de retour cette semaine, jamais vu, parce que tu as regardé, par studio, par genre. Le contenu des plugins de chaînes, comme XFusion, en reste exclu.
+*   **Rangées tirées de ta bibliothèque** : les plus regardés de tous les temps, de retour cette semaine, jamais vu, parce que tu as regardé, par studio, par genre. Le contenu des plugins de chaînes en reste exclu.
 *   **Rangées par compte** : chacun choisit ses rangées, leur ordre, la couleur et la taille des chiffres. L'administrateur peut le désactiver.
 *   **S'accorde à ton thème** : de vraies cartes Jellyfin, avec la taille, les marges et la police des rangées natives, ElegantFin compris. Rien de natif n'est retiré.
 *   **À la télécommande** : sur la télé, un arrêt par carte, la sélection bien visible, Retour ferme les fenêtres.
