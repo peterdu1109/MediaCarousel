@@ -387,26 +387,18 @@ public class TopListsController : ControllerBase
     /// <summary>
     /// Donne les bibliothèques auxquelles le script doit restreindre ses requêtes.
     /// </summary>
-    /// <remarks>
-    /// Vide sans exclusion : le script garde alors une seule requête par rangée.
-    /// </remarks>
     private string[] ScopedLibraryIds(PluginConfiguration config, Jellyfin.Database.Implementations.Entities.User? user)
     {
-        var excluded = LibraryFilter.ParseGuids(config.ExcludedLibraryIds);
-        if (excluded.Count == 0)
-        {
-            return Array.Empty<string>();
-        }
-
         // Les bibliothèques ouvertes à ce compte, comme `CatalogController` : `IsVisible` sur
         // une bibliothèque ne pèse pas l'accès, et publierait celles qui lui sont interdites.
         var libraries = user is null
             ? _libraryManager.GetUserRootFolder().Children
             : _libraryManager.GetUserRootFolder().GetChildren(user, includeLinkedChildren: true);
 
-        return libraries
-            .Where(library => !excluded.Contains(library.Id))
-            .Select(library => library.Id.ToString("N", CultureInfo.InvariantCulture))
+        return LibraryScope.ForClient(
+                libraries.Select(library => (library.Id, (library as ICollectionFolder)?.CollectionType?.ToString())),
+                LibraryFilter.ParseGuids(config.ExcludedLibraryIds))
+            .Select(id => id.ToString("N", CultureInfo.InvariantCulture))
             .ToArray();
     }
 

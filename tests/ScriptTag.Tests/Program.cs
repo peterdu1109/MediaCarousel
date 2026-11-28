@@ -1158,6 +1158,18 @@ var portee = LibraryScope.Allowed(new[] { bibA, bibB, bibA, Guid.Empty }, new Ha
 Check("AUDIT: la portee des requetes retire les bibliotheques exclues", portee.Length == 1 && portee[0] == bibA);
 Check("AUDIT: tout exclu donne une portee vide", LibraryScope.Allowed(new[] { bibA }, new HashSet<Guid> { bibA }).Length == 0);
 
+// Sans exclusion, le script interrogeait /Items sur tout le serveur : les titres des plugins de
+// chaine entraient dans « Parce que tu as regarde » et les rangees de genre.
+var bibs = new (Guid, string?)[] { (bibA, "movies"), (bibB, null) };
+var pourScript = LibraryScope.ForClient(bibs, new HashSet<Guid>());
+Check("CHAINES: sans exclusion, le script reste restreint aux bibliotheques", pourScript.SequenceEqual(new[] { bibA, bibB }));
+Check("CHAINES: les exclusions s'appliquent toujours",
+    LibraryScope.ForClient(bibs, new HashSet<Guid> { bibB }).SequenceEqual(new[] { bibA }));
+var sansFilm = new[] { "music", "books", "playlists", "boxsets", "musicvideos", "photos" }
+    .Select(kind => (Guid.NewGuid(), (string?)kind)).Append((bibA, "TvShows"));
+Check("CHAINES: pas de requete vers une bibliotheque sans films ni series",
+    LibraryScope.ForClient(sansFilm, new HashSet<Guid>()).SequenceEqual(new[] { bibA }));
+
 Check("AUDIT: rallumer les rangees relance l'integration", ScriptTag.NeedsReintegration(false, true));
 Check("AUDIT: couper les rangees relance l'integration", ScriptTag.NeedsReintegration(true, false));
 Check("AUDIT: sans changement, pas de relance", !ScriptTag.NeedsReintegration(true, true));

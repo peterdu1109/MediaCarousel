@@ -15,6 +15,11 @@ namespace JellyfinCarouselPlugin.Services;
 /// </remarks>
 public static class LibraryScope
 {
+    private static readonly HashSet<string> WithoutTitles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "music", "books", "playlists", "boxsets", "musicvideos", "photos"
+    };
+
     /// <summary>
     /// Retire les bibliothèques exclues de la liste des bibliothèques du serveur.
     /// </summary>
@@ -30,5 +35,25 @@ public static class LibraryScope
             .Where(id => id != Guid.Empty && !excludedLibraries.Contains(id))
             .Distinct()
             .ToArray();
+    }
+
+    /// <summary>
+    /// Donne les bibliothèques auxquelles le script restreint ses propres requêtes, avec ou sans
+    /// exclusion : sans restriction, <c>/Items</c> renvoie aussi le contenu des plugins de chaîne.
+    /// </summary>
+    /// <param name="libraries">Les bibliothèques du compte, avec leur type s'il est connu.</param>
+    /// <param name="excludedLibraries">Les identifiants des bibliothèques exclues.</param>
+    /// <returns>Les bibliothèques pouvant contenir des films ou des séries.</returns>
+    public static Guid[] ForClient(
+        IEnumerable<(Guid Id, string? CollectionType)> libraries,
+        IReadOnlyCollection<Guid> excludedLibraries)
+    {
+        ArgumentNullException.ThrowIfNull(libraries);
+
+        return Allowed(
+            libraries
+                .Where(library => library.CollectionType is null || !WithoutTitles.Contains(library.CollectionType))
+                .Select(library => library.Id),
+            excludedLibraries);
     }
 }

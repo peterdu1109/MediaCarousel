@@ -3533,10 +3533,10 @@
     /**
      * Interroge /Items en se restreignant aux bibliothèques publiées par le serveur.
      *
-     * `LibraryIds` n'est rempli que si l'administrateur exclut des bibliothèques : sans
-     * restriction, une seule requête. Sinon une requête par bibliothèque (`ParentId`, seul
-     * filtre d'ancêtre de /Items), fusionnées : triées par `compare` s'il est fourni, sinon
-     * alternées pour que chaque bibliothèque soit représentée.
+     * Sans restriction, /Items renvoie aussi le contenu des plugins de chaîne : le serveur
+     * publie donc toujours les bibliothèques du compte. Une requête par bibliothèque
+     * (`ParentId`, seul filtre d'ancêtre de /Items), fusionnées : triées par `compare` s'il
+     * est fourni, sinon alternées pour que chaque bibliothèque soit représentée.
      */
     function loadScopedItems(params, compare) {
         var libraries = (options && options.LibraryIds) || [];
@@ -3572,7 +3572,10 @@
                 }
             }
 
-            return merged.slice(0, params.Limit);
+            var result = merged.slice(0, params.Limit);
+            // Rien à montrer et au moins une bibliothèque en panne : le dire.
+            result.failed = !result.length && lists.some(function (list) { return list.failed; });
+            return result;
         });
     }
 

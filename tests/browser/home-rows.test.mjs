@@ -131,6 +131,7 @@ const stub = () => {
         ]
       });
       if (url.startsWith('Items?')) {
+        if (window.__itemsFail) return Promise.reject(new Error('panne'));
         const q = new URLSearchParams(url.split('?')[1]);
 
         // Dernier film termine par l'utilisateur, point de depart de la recommandation.
@@ -449,6 +450,20 @@ await scoped.waitForTimeout(900);
 const scopedCalls = await scoped.evaluate(() => window.__calls.filter(c => c.startsWith('Items?')));
 await scoped.close();
 const unscopedCalls = await page.evaluate(() => window.__calls.filter(c => c.startsWith('Items?')));
+
+// Plusieurs bibliotheques, toutes en panne : la rangee de genre doit dire la panne, pas « aucun titre ».
+const bibsPanne = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+bibsPanne.on('pageerror', e => errors.push('pageerror(panne bibliotheques): ' + e.message));
+await bibsPanne.addInitScript(() => { window.__libraryIds = ['libA', 'libB']; window.__itemsFail = true; });
+await bibsPanne.goto('file://' + path.join(here, 'home.html'));
+await bibsPanne.evaluate(stub);
+await bibsPanne.evaluate(script);
+await bibsPanne.waitForSelector('.mc-row', { timeout: 8000 });
+await bibsPanne.waitForTimeout(500);
+await bibsPanne.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await bibsPanne.waitForTimeout(900);
+const textePanne = await bibsPanne.evaluate(() => document.body.innerText);
+await bibsPanne.close();
 
 // Troisieme passage : un theme charge APRES nos styles, comme le Custom CSS de Jellyfin.
 const themed = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -2891,7 +2906,10 @@ check('AUDIT: exclusions -> les deux bibliotheques sont interrogees pour les gen
 check('AUDIT: exclusions -> « Parce que » et son film de depart restreints',
   scopedCalls.some(c => c.includes('IsPlayed=true') && c.includes('ParentId=libA'))
     && scopedCalls.some(c => c.includes('Genres=') && c.includes('ParentId=libB')), scopedCalls);
-check('AUDIT: sans exclusion, aucune restriction ajoutee',
+check('CHAINES: toutes les bibliotheques en panne -> la panne est dite',
+  /pas pu être chargés|could not be loaded/.test(textePanne) && !/Aucun titre dans ce genre|No titles in this genre/.test(textePanne),
+  textePanne.slice(-400));
+check('AUDIT: sans bibliotheque publiee, aucune restriction ajoutee',
   unscopedCalls.length > 0 && unscopedCalls.every(c => !c.includes('ParentId=')), unscopedCalls);
 check('10 rangees sous les bibliotheques',
   JSON.stringify(result.order) === JSON.stringify(
