@@ -93,7 +93,7 @@ Go to **Dashboard → Plugins → Media Carousel**. The page is in French or Eng
 | **Accent color** | `#775BF4` | Color of the numbers on hover and of the selection. |
 | **Number size (%)** | `100` | Below 100, the row gets narrower. The posters don't change. |
 | **Ranked row size (%)** | `100` | From 70 to 120: posters and numbers of the ranked rows grow or shrink together. At 100, the posters match the other rows. |
-| **Let each account set up its home page** | `on` | The **Personnaliser mes rangées** panel on the home page (its text is in French). **Reset every account to the server settings** erases the choices of every account. |
+| **Let each account set up its home page** | `on` | The **Customize** button on the home page opens **My rows**. **Reset every account to the server settings** erases the choices of every account. |
 | **Also create a collection per ranking** | `off` | For apps without the rows, such as Kodi. The rank order is kept. |
 
 The Worldwide Top uses Jellyfin's **Preferred Metadata Language**. By default, the rankings are computed at startup and every 6 hours: change this in **Dashboard → Scheduled Tasks → Recalcul des classements MediaCarousel** (the task name is in French).
@@ -205,7 +205,7 @@ Va dans **Tableau de bord → Extensions → Media Carousel**. La page est en fr
 | **Couleur d'accentuation** | `#775BF4` | Couleur des chiffres au survol et de la sélection. |
 | **Taille du chiffre (%)** | `100` | En dessous de 100, la rangée se resserre. Les affiches ne changent pas. |
 | **Taille des rangées classées (%)** | `100` | De 70 à 120 : affiches et chiffres des rangées classées grandissent ou rétrécissent ensemble. À 100, les affiches ont la taille des autres rangées. |
-| **Laisser chaque compte régler son accueil** | `activé` | Le panneau **Personnaliser mes rangées** sur l'accueil. **Remettre tous les comptes aux réglages du serveur** efface les choix de tous les comptes. |
+| **Laisser chaque compte régler son accueil** | `activé` | Le bouton **Personnaliser** de l'accueil ouvre **Mes rangées**. **Remettre tous les comptes aux réglages du serveur** efface les choix de tous les comptes. |
 | **Créer aussi une collection par classement** | `désactivé` | Pour les applis sans les rangées, comme Kodi. L'ordre du classement est gardé. |
 
 Le Top mondial prend la **Langue de métadonnées préférée** de Jellyfin. Par défaut, les classements sont recalculés au démarrage et toutes les 6 heures : pour changer ce rythme, va dans **Tableau de bord → Tâches planifiées → Recalcul des classements MediaCarousel**.
