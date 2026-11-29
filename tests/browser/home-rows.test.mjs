@@ -882,7 +882,8 @@ const etatBouton = () => prefsPage.evaluate(() => {
   const entete = b.parentElement.getBoundingClientRect();
   const titre = b.parentElement.querySelector('h2').getBoundingClientRect();
   const r = b.getBoundingClientRect();
-  return { couleur: getComputedStyle(b).color, opacite: Number(getComputedStyle(b).opacity), texte: b.textContent.trim(),
+  const icone = b.querySelector('svg').getBoundingClientRect().height / parseFloat(getComputedStyle(b).fontSize);
+  return { icone, couleur: getComputedStyle(b).color, opacite: Number(getComputedStyle(b).opacity), texte: b.textContent.trim(),
     aDroite: entete.right - r.right < entete.width * 0.08 && r.left - titre.right > 100,
     nom: b.getAttribute('aria-label') };
 });
@@ -3645,6 +3646,8 @@ check('EN-TETE: a la souris, cache au repos, montre au survol de la rangee et au
   boutonRepos.opacite === 0 && boutonSurvol.opacite > 0.5 && boutonFocus.opacite === 1, [boutonRepos, boutonSurvol, boutonFocus]);
 check('EN-TETE: montre, le bouton est blanc plein sur fond sombre',
   boutonSurvol.couleur === 'rgb(255, 255, 255)' && boutonSurvol.opacite === 1, boutonSurvol);
+check('EN-TETE: l icone est assez grande pour paraitre aussi blanche que le libelle',
+  boutonSurvol.icone > 1.2, boutonSurvol.icone);
 check('EN-TETE: au tactile, toujours visible', boutonTactile > 0.5, boutonTactile);
 check('D11: la roue des reglages est une icone dessinee, pas un emoji', prefs.roueSvg && !prefs.roueEmoji, { svg: prefs.roueSvg, emoji: prefs.roueEmoji });
 check('TV LISTE: le serveur, le profil et le dossier ont une liste a nous ; la liste native est cachee',

@@ -1515,8 +1515,9 @@
 
     /** Roue dessinée : un emoji change d'aspect d'un téléphone à l'autre. Suit la couleur du texte. */
     // Des réglettes : un écrou à côté d'un titre semblait ne régler que cette rangée.
-    var TUNE_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false">'
-        + '<path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>';
+    var TUNE_ICON = '<svg viewBox="0 0 16 16" width="1.25em" height="1.25em" fill="currentColor" aria-hidden="true" focusable="false">'
+        // Traits de 2 unités sur 16 : plus fins, ils paraissaient gris à côté du libellé blanc.
+        + '<path d="M1 2h8v2H1zm10-1h2v4h-2zm2 1h2v2h-2zM1 7h2v2H1zm4-1h2v4H5zm2 1h8v2H7zM1 12h8v2H1zm10-1h2v4h-2zm2 1h2v2h-2z"/></svg>';
 
     function uiLanguage() {
         var tag = (document.documentElement.getAttribute('lang') || '').toLowerCase();
