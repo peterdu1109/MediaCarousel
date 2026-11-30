@@ -38,7 +38,7 @@ Media Carousel adds ranked rows under your libraries, like on streaming platform
 - [⚙️ Configuration](#️-configuration)
 - [⚠️ Known Limits](#️-known-limits)
 - [❓ Troubleshooting](#-troubleshooting)
-- [🎨 Recommended Theme](#-recommended-theme)
+- [🔔 My Other Jellyfin Projects](#-my-other-jellyfin-projects)
 - [👥 Authors & Credits](#-authors--credits)
 
 ## ✨ Key Features
@@ -118,9 +118,15 @@ API keys are free: **TMDB** on [themoviedb.org → Settings → API](https://www
 | **The server Top counts titles marked as watched** | Install **Playback Reporting** to count real viewing. |
 | **No rows on a Samsung or LG TV** | Expected, see [Known Limits](#️-known-limits). |
 
-## 🎨 Recommended Theme
+## 🔔 My Other Jellyfin Projects
 
-Media Carousel fits naturally into [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin). You can change its colors from Jellyfin's custom CSS:
+| Project | What it brings |
+|---|---|
+| [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin) | A streaming-inspired theme for PC, phone and TV (Jellyfin 12) |
+| [**NotifySync**](https://github.com/ElieMFR/NotifySync) | A notification bell with the latest movies, series and music added |
+| [**OpEdSync**](https://github.com/ElieMFR/OpEdSync) | The opening of your favorite anime, as soon as you open its page |
+
+Media Carousel fits naturally into ElegantFin Cinema Edition. You can change the rows' colors and side margin from Jellyfin's custom CSS:
 
 ```css
 .mc-row { --mc-accent: #e50914; --mc-rank-stroke: rgba(255, 255, 255, .6); --mc-side-padding: 2%; }
@@ -150,7 +156,7 @@ Media Carousel ajoute sous tes bibliothèques des rangées classées, comme sur 
 - [⚙️ Réglages](#️-réglages)
 - [⚠️ Limites connues](#️-limites-connues)
 - [❓ Dépannage](#-dépannage)
-- [🎨 Thème recommandé](#-thème-recommandé)
+- [🔔 Mes autres projets Jellyfin](#-mes-autres-projets-jellyfin)
 - [👥 Auteurs et remerciements](#-auteurs-et-remerciements)
 
 ## ✨ Fonctionnalités
@@ -230,9 +236,15 @@ Les clés d'API sont gratuites : **TMDB** sur [themoviedb.org → Paramètres �
 | **Le Top du serveur compte les titres marqués comme vus** | Installe **Playback Reporting** pour compter les vrais visionnages. |
 | **Pas de rangées sur une télé Samsung ou LG** | Normal, voir [Limites connues](#️-limites-connues). |
 
-## 🎨 Thème recommandé
+## 🔔 Mes autres projets Jellyfin
 
-Media Carousel s'intègre naturellement à [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin). Tu peux changer ses couleurs dans le CSS personnalisé de Jellyfin :
+| Projet | Ce qu'il apporte |
+|---|---|
+| [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin) | Un thème inspiré du streaming, sur PC, téléphone et TV (Jellyfin 12) |
+| [**NotifySync**](https://github.com/ElieMFR/NotifySync) | Une cloche de notifications avec les derniers films, séries et musiques ajoutés |
+| [**OpEdSync**](https://github.com/ElieMFR/OpEdSync) | Le générique de tes animés préférés, dès que tu ouvres leur page |
+
+Media Carousel s'intègre naturellement à ElegantFin Cinema Edition. Tu peux changer les couleurs et la marge latérale des rangées dans le CSS personnalisé de Jellyfin :
 
 ```css
 .mc-row { --mc-accent: #e50914; --mc-rank-stroke: rgba(255, 255, 255, .6); --mc-side-padding: 2%; }
