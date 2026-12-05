@@ -2951,12 +2951,13 @@
 
         // Observée avant d'être dans la page, une carte ne reçoit jamais de notification
         // (constaté dans Chromium) : la rangée est construite hors du document, puis placée.
-        // On attend qu'elle y soit ; au bout de dix secondes, on charge tout comme avant.
+        // On attend qu'elle y soit : la pose suit aussitôt le plus souvent, d'où un premier essai
+        // immédiat, puis un toutes les 200 ms ; au bout d'environ dix secondes, on charge tout.
         if (!root.isConnected) {
             if ((attempt || 0) < 50) {
                 window.setTimeout(function () {
                     deferPosters(root, (attempt || 0) + 1);
-                }, 200);
+                }, attempt ? 200 : 0);
                 return;
             }
 
@@ -3539,7 +3540,10 @@
 
     /**
      * Mémorise le résultat d'une requête pendant CACHE_TTL. Un échec n'est jamais mémorisé :
-     * une panne passagère ne doit pas condamner la rangée pour cinq minutes.
+     * une panne passagère ne doit pas condamner la rangée pour cinq minutes. Une réponse vide
+     * de /Items l'est (genre sans titre dans une bibliothèque, aucun historique) : sans cela,
+     * chaque retour sur l'accueil la redemandait. Les listes vides du plugin restent
+     * redemandées : le serveur peut être en train de les calculer.
      */
     function loadCached(path, params) {
         // Le compte fait partie de la clé : ces listes sont filtrées pour chaque appelant.
@@ -3553,7 +3557,7 @@
         }
 
         return loadList(path, params).then(function (value) {
-            if (value.length) {
+            if (value.length || (path === 'Items' && !value.failed)) {
                 cache[key] = { time: now, value: value };
             }
             return value;

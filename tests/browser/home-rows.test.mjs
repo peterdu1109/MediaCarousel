@@ -463,7 +463,51 @@ await bibsPanne.waitForTimeout(500);
 await bibsPanne.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 await bibsPanne.waitForTimeout(900);
 const textePanne = await bibsPanne.evaluate(() => document.body.innerText);
+// La panne levee, l'accueil reconstruit redemande les titres au lieu de servir la liste vide.
+const avantRetour = await bibsPanne.evaluate(() => {
+  window.__itemsFail = false;
+  const n = window.__calls.filter(c => c.startsWith('Items?')).length;
+  document.querySelector('#homeTab .homeSectionsContainer').innerHTML =
+    '<div class="verticalSection section0"><div class="card" data-type="CollectionFolder">Films</div></div>'
+    + '<div class="verticalSection section1"></div>';
+  window.scrollTo(0, 0);
+  return n;
+});
+await bibsPanne.waitForFunction(() => document.querySelectorAll('.mc-row').length === 10, { timeout: 8000 });
+await bibsPanne.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await bibsPanne.waitForTimeout(900);
+const apresPanne = await bibsPanne.evaluate((n) => ({
+  appels: window.__calls.filter(c => c.startsWith('Items?')).length - n,
+  titres: Array.from(document.querySelectorAll('.mc-row .card')).filter(c => c.textContent.includes('Titre g1')).length
+}), avantRetour);
 await bibsPanne.close();
+
+// Les rangees sont construites hors du document puis placees : leurs affiches doivent etre
+// observees des la pose. Un minuteur de 100 ms arme a la pose sert d'echeance (ordre des
+// minuteurs, pas de mesure de duree).
+const pose = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+pose.on('pageerror', e => errors.push('pageerror(pose): ' + e.message));
+await pose.goto('file://' + path.join(here, 'home.html'));
+await pose.evaluate(stub);
+await pose.evaluate(() => {
+  let observees = 0;
+  const observe = window.IntersectionObserver.prototype.observe;
+  window.IntersectionObserver.prototype.observe = function (el) {
+    if (el.hasAttribute('data-mc-bg')) { observees++; }
+    return observe.call(this, el);
+  };
+  window.__pose = new Promise((resolve) => {
+    const guet = new MutationObserver(() => {
+      if (!document.querySelector('.mc-row')) { return; }
+      guet.disconnect();
+      window.setTimeout(() => resolve({ observees }), 100);
+    });
+    guet.observe(document.body, { childList: true, subtree: true });
+  });
+});
+await pose.evaluate(script);
+const poseRapide = await pose.evaluate(() => window.__pose);
+await pose.close();
 
 // Troisieme passage : un theme charge APRES nos styles, comme le Custom CSS de Jellyfin.
 const themed = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -3065,8 +3109,12 @@ check('PAUSE 12.1: quitter l accueil n echoue plus sur nos bandes, etalons compr
 const extraCalls = callsAfterRebuild.slice(callsBeforeRebuild.length);
 check('CACHE: aucun endpoint du plugin refait apres reconstruction de l accueil',
   extraCalls.every(c => !c.startsWith('MediaCarousel/')), extraCalls);
-check('CACHE: seul le genre vide est re-interroge (resultat vide non memorise)',
-  extraCalls.length === 1 && extraCalls[0].includes('GenreIds=g3'), extraCalls);
+check('CACHE: aucune requete refaite apres reconstruction, genre sans titre compris',
+  extraCalls.length === 0, extraCalls);
+check('CACHE: une panne n est pas memorisee, le retour sur l accueil recharge les titres',
+  apresPanne.appels > 0 && apresPanne.titres > 0, apresPanne);
+check('AFFICHES: rangee posee, ses affiches sont observees sans attendre le reessai de 200 ms',
+  poseRapide.observees > 0, poseRapide);
 check('SEPARES: une rangee pour les films puis une pour les series, a la suite',
   topSepare.aLaSuite === true && topSepare.melange === false, topSepare);
 check('SEPARES: les deux sont des rangees classees', topSepare.classees === 2, topSepare);
