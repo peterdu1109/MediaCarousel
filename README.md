@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpeterdu1109%2FMediaCarousel%2Fmain%2Fmanifest.json&query=%24%5B0%5D.versions%5B0%5D.version&label=version&color=blue&cacheSeconds=3600" alt="Version">
-  <img src="https://img.shields.io/badge/.NET-10.0%20%7C%209.0-purple" alt=".NET">
+  <img src="https://img.shields.io/badge/.NET-10.0-purple" alt=".NET">
   <img src="https://img.shields.io/badge/Jellyfin-12.x-blueviolet" alt="Jellyfin">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
   <img src="https://img.shields.io/github/stars/peterdu1109/MediaCarousel?style=flat&color=yellow&cacheSeconds=3600" alt="GitHub stars">
@@ -27,7 +27,7 @@
 <a name="english"></a>
 # English
 
-Media Carousel adds ranked rows under your libraries, like on streaming platforms: a Top 10 of what your users really watch, a worldwide Top 10, and rows built from your library. Everything is computed by the server, in the background.
+Media Carousel adds ranked rows under your libraries, like on streaming platforms: a Top 10 of what your users really watch, a worldwide Top 10, and rows built from your library. The rankings are computed by the server, in the background.
 
 > 📖 **Version history:** see [GitHub Releases](https://github.com/peterdu1109/MediaCarousel/releases) for what's new in each version.
 
@@ -61,15 +61,15 @@ Media Carousel adds ranked rows under your libraries, like on streaming platform
 >
 > On Jellyfin 10.11, Media Carousel stays at version 3.15.1 and is no longer updated.
 >
-> 📺 **On TV:** the rows only show if the TV app loads the server's web interface. The Samsung (Tizen) and LG (webOS) apps carry their own copy and don't show them.
+> 📺 **On TV:** the rows show in TV apps that load the server's web interface. The official Samsung (Tizen) app doesn't: to get them (Tizen 4.0 or later), install Jellyfin with the desktop version of Apps2Samsung (3.0 or later), set your server and an administrator account in its Jellyfin settings, and turn on **Download Jellyfin plugins**. Reinstall the TV app after each Media Carousel update. The LG (webOS) app carries its own copy and doesn't show them.
 
 ### Steps
-1.  Open **Dashboard → Plugins → Repositories**.
+1.  Open **Dashboard → Plugins → Manage Repositories**.
 2.  Add this repository:
     ```
     https://raw.githubusercontent.com/peterdu1109/MediaCarousel/main/manifest.json
     ```
-3.  Go to the **Catalog** and install **Media Carousel**.
+3.  Back on the **Plugins** page, choose the **Available** filter and install **Media Carousel**.
 4.  Restart Jellyfin.
 5.  In **Dashboard → Plugins → Media Carousel**, check the rows you want and click **Save**.
 6.  Open your home page. If the rows don't show, press `Ctrl+Shift+R` once.
@@ -102,9 +102,9 @@ API keys are free: **TMDB** on [themoviedb.org → Settings → API](https://www
 
 ## ⚠️ Known Limits
 
-*   **Samsung and LG TVs:** their apps carry their own copy of the web interface and never load the server's. No setting can change that.
-*   **Never watched** and **Because you watched** only cover movies: Jellyfin only marks a series as watched once all its episodes are.
-*   **Because you watched** is computed in the browser, so it differs from one account to another.
+*   **Samsung and LG TVs:** the official apps carry their own copy of the web interface and don't load the server's. On Samsung, Apps2Samsung can add the rows: see [Installation](#-installation).
+*   **Never watched** only covers movies: Jellyfin only marks a series as watched once all its episodes are.
+*   **Because you watched** depends on the last movie or episode each account finished.
 *   **Other plugins:** Media Carousel adds its own script tag without touching the others, and **Hide them** (Jellyfin sections) only hides sections built by Jellyfin, never the rows of other plugins.
 
 ## ❓ Troubleshooting
@@ -112,11 +112,11 @@ API keys are free: **TMDB** on [themoviedb.org → Settings → API](https://www
 | Issue | Solution |
 |-------|----------|
 | **No rows on the home page** | If the settings page says the rows are hidden, click **Show them**, then **Save**. Otherwise restart Jellyfin, then `Ctrl+Shift+R`: the browser keeps the old page. |
-| **Every row fails on Jellyfin 12** | A 3.x version is installed. Update Media Carousel from the Catalog: 4.x is the Jellyfin 12 line. |
+| **Every row fails on Jellyfin 12** | A 3.x version is installed. Update Media Carousel from **Dashboard → Plugins**, then restart Jellyfin: 4.x is the Jellyfin 12 line. |
 | **The worldwide Top is empty** | Check the API key. With **Keep only titles already in the library**, only the titles you have show. |
 | **No Request button** | Untick **Keep only titles already in the library**, import your Jellyfin users into Seerr, then click **Save**. |
 | **The server Top counts titles marked as watched** | Install **Playback Reporting** to count real viewing. |
-| **No rows on a Samsung or LG TV** | Expected, see [Known Limits](#️-known-limits). |
+| **No rows on a Samsung or LG TV** | Expected with the official apps. On Samsung with Apps2Samsung, check the settings given in [Installation](#-installation), then reinstall the TV app. |
 
 ## 🔔 My Other Jellyfin Projects
 
@@ -145,7 +145,7 @@ Released under the [MIT License](./LICENSE).
 <a name="français"></a>
 # Français
 
-Media Carousel ajoute sous tes bibliothèques des rangées classées, comme sur les plateformes de streaming : un Top 10 de ce que tes utilisateurs regardent vraiment, un Top 10 mondial, et des rangées tirées de ta bibliothèque. Tout est calculé par le serveur, en tâche de fond.
+Media Carousel ajoute sous tes bibliothèques des rangées classées, comme sur les plateformes de streaming : un Top 10 de ce que tes utilisateurs regardent vraiment, un Top 10 mondial, et des rangées tirées de ta bibliothèque. Les classements sont calculés par le serveur, en tâche de fond.
 
 > 📖 **Historique des versions :** voir les [versions sur GitHub](https://github.com/peterdu1109/MediaCarousel/releases) pour les nouveautés de chaque version.
 
@@ -179,15 +179,15 @@ Media Carousel ajoute sous tes bibliothèques des rangées classées, comme sur 
 >
 > Sur Jellyfin 10.11, Media Carousel reste à la version 3.15.1 et n'est plus mis à jour.
 >
-> 📺 **Sur la télé :** les rangées n'apparaissent que si l'appli charge l'interface web du serveur. Les applis Samsung (Tizen) et LG (webOS) ont leur propre copie et ne les affichent pas.
+> 📺 **Sur la télé :** les rangées apparaissent dans les applis qui chargent l'interface web du serveur. L'appli Samsung (Tizen) officielle ne le fait pas : pour les avoir (Tizen 4.0 ou plus), installe Jellyfin avec la version pour ordinateur d'Apps2Samsung (3.0 ou plus), indique ton serveur et un compte administrateur dans ses réglages Jellyfin, et active **Télécharger les plugins Jellyfin**. Réinstalle l'appli de la télé après chaque mise à jour de Media Carousel. L'appli LG (webOS) a sa propre copie et ne les affiche pas.
 
 ### Étapes
-1.  Ouvre **Tableau de bord → Extensions → Dépôts**.
+1.  Ouvre **Tableau de bord → Extensions → Gérer les dépôts**.
 2.  Ajoute ce dépôt :
     ```
     https://raw.githubusercontent.com/peterdu1109/MediaCarousel/main/manifest.json
     ```
-3.  Va dans le **Catalogue** et installe **Media Carousel**.
+3.  De retour sur la page **Extensions**, choisis le filtre **Disponible** et installe **Media Carousel**.
 4.  Redémarre Jellyfin.
 5.  Dans **Tableau de bord → Extensions → Media Carousel**, coche les rangées voulues et clique sur **Enregistrer**.
 6.  Ouvre ta page d'accueil. Si les rangées n'apparaissent pas, fais `Ctrl+Maj+R` une fois.
@@ -220,9 +220,9 @@ Les clés d'API sont gratuites : **TMDB** sur [themoviedb.org → Paramètres �
 
 ## ⚠️ Limites connues
 
-*   **Télés Samsung et LG :** leurs applis embarquent leur propre copie de l'interface web et ne chargent jamais celle du serveur. Aucun réglage n'y peut rien.
-*   **Jamais vu** et **Parce que tu as regardé** ne concernent que les films : Jellyfin ne marque une série comme vue que lorsque tous ses épisodes le sont.
-*   **Parce que tu as regardé** est calculé par le navigateur, donc diffère d'un compte à l'autre.
+*   **Télés Samsung et LG :** les applis officielles embarquent leur propre copie de l'interface web et ne chargent pas celle du serveur. Sur Samsung, Apps2Samsung peut ajouter les rangées : voir [Installation](#-installation-1).
+*   **Jamais vu** ne concerne que les films : Jellyfin ne marque une série comme vue que lorsque tous ses épisodes le sont.
+*   **Parce que tu as regardé** dépend du dernier film ou épisode terminé par chaque compte.
 *   **Autres plugins :** Media Carousel ajoute son propre script sans toucher aux autres, et **Les masquer** (sections de Jellyfin) ne masque que les sections construites par Jellyfin, jamais les rangées d'autres plugins.
 
 ## ❓ Dépannage
@@ -230,11 +230,11 @@ Les clés d'API sont gratuites : **TMDB** sur [themoviedb.org → Paramètres �
 | Problème | Solution |
 |----------|----------|
 | **Aucune rangée sur l'accueil** | Si la page de réglages indique que les rangées sont masquées, clique sur **Les afficher**, puis sur **Enregistrer**. Sinon, redémarre Jellyfin, puis `Ctrl+Maj+R` : le navigateur garde l'ancienne page. |
-| **Toutes les rangées échouent sur Jellyfin 12** | Une version 3.x est installée. Mets Media Carousel à jour depuis le catalogue : la 4.x est la ligne Jellyfin 12. |
+| **Toutes les rangées échouent sur Jellyfin 12** | Une version 3.x est installée. Mets Media Carousel à jour depuis **Tableau de bord → Extensions**, puis redémarre Jellyfin : la 4.x est la ligne Jellyfin 12. |
 | **Le Top mondial est vide** | Vérifie la clé d'API. Avec **Ne garder que les titres présents**, seuls tes titres apparaissent. |
 | **Pas de bouton Demander** | Décoche **Ne garder que les titres présents**, importe tes utilisateurs Jellyfin dans Seerr, puis clique sur **Enregistrer**. |
 | **Le Top du serveur compte les titres marqués comme vus** | Installe **Playback Reporting** pour compter les vrais visionnages. |
-| **Pas de rangées sur une télé Samsung ou LG** | Normal, voir [Limites connues](#️-limites-connues). |
+| **Pas de rangées sur une télé Samsung ou LG** | Normal avec les applis officielles. Sur Samsung avec Apps2Samsung, vérifie les réglages donnés dans [Installation](#-installation-1), puis réinstalle l'appli de la télé. |
 
 ## 🔔 Mes autres projets Jellyfin
 
@@ -263,7 +263,7 @@ Publié sous [licence MIT](./LICENSE).
 <details>
 <summary><b>For developers / Pour les développeurs</b></summary>
 
-All routes require Jellyfin authentication. / Toutes les routes exigent une authentification Jellyfin.
+All routes require Jellyfin authentication, except the script and the poster relay. / Toutes les routes exigent une authentification Jellyfin, sauf le script et le relais d'affiches.
 
 | Method | Route | Access |
 |---|---|---|
@@ -275,6 +275,6 @@ All routes require Jellyfin authentication. / Toutes les routes exigent une auth
 | `GET` | `/MediaCarousel/Genres?limit=6` | Authenticated |
 | `GET` | `/MediaCarousel/Status` | Administrator |
 
-Reads never trigger a computation: they return the last published ranking, filtered for the caller. Build: `dotnet build -c Release` on the `jellyfin-12` branch (.NET 10). Tests: [tests/README.md](tests/README.md).
+Reads never trigger a computation: they return the last published ranking, filtered for the caller. Build: `dotnet build -c Release` on the `main` branch (.NET 10). Tests: [tests/README.md](tests/README.md).
 
 </details>
