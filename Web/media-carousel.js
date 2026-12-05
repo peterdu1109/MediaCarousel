@@ -4626,14 +4626,15 @@
         header.appendChild(button);
 
         // À la télécommande, le petit bouton de l'en-tête attrapait le focus en descendant
-        // depuis les bibliothèques (mesuré sur une box Android TV et une TV Samsung). Il sort
-        // du parcours, et le panneau s'ouvre depuis une tuile au bout de la rangée, atteinte
-        // en allant vers la droite comme n'importe quelle carte. Une rangée sans bande (toutes
+        // depuis les bibliothèques (mesuré sur une box Android TV et une TV Samsung). Sorti du
+        // parcours, il restait affiché sans pouvoir être atteint : il est donc masqué, et le
+        // panneau s'ouvre depuis une tuile au bout de la rangée, atteinte en allant vers la
+        // droite comme n'importe quelle carte. Une rangée sans bande (toutes
         // masquées) garde le bouton : c'est alors le seul accès au panneau.
         var strip = row.querySelector('.mc-strip');
 
         if (strip && layoutCardClass() === ' show-focus') {
-            button.setAttribute('tabindex', '-1');
+            button.style.display = 'none';
             attachPreferencesTile(strip, opts);
         }
     }

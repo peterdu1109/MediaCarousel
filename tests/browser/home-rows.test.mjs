@@ -1662,9 +1662,17 @@ await culDeSac.click('.mc-prefs-open');
 await culDeSac.evaluate(() => {
   document.querySelectorAll('.mc-prefs li input[type=checkbox]:not([disabled])').forEach((c) => { c.checked = false; });
 });
+// En mode televiseur au moment de reconstruire : sans bande, le bouton d'en-tete est le seul acces.
+await culDeSac.evaluate(() => document.documentElement.classList.add('layout-tv'));
 await culDeSac.click('.mc-prefs-save');
 await culDeSac.waitForFunction(() => window.__appels.filter(a => a === 'A MediaCarousel/ClientOptions').length >= 2, { timeout: 5000 });
 await culDeSac.waitForTimeout(600);
+const seulAccesTv = await culDeSac.evaluate(() => {
+  const b = document.querySelector('.mc-prefs-only .mc-prefs-open');
+  const etat = b && { affiche: getComputedStyle(b).display !== 'none', tabindex: b.getAttribute('tabindex') };
+  document.documentElement.classList.remove('layout-tv');
+  return etat;
+});
 const toutMasque = await culDeSac.evaluate(() => ({
   rangees: document.querySelectorAll('.mc-row:not(.mc-prefs-only)').length,
   boutons: document.querySelectorAll('.mc-prefs-open').length
@@ -2459,7 +2467,7 @@ const tvRoue = await tvPrefs.evaluate(() => {
   const tuiles = document.querySelectorAll('.mc-strip .mc-prefs-tile');
   const bande = tuiles[0] && tuiles[0].parentNode;
   return {
-    enTete: document.querySelector('.mc-row-header .mc-prefs-open').getAttribute('tabindex'),
+    enTete: getComputedStyle(document.querySelector('.mc-row-header .mc-prefs-open')).display,
     tuiles: tuiles.length, auBout: !!bande && bande.lastElementChild === tuiles[0]
   };
 });
@@ -3561,8 +3569,8 @@ check('TV: cadre blanc epais sur le reglage choisi, ligne eclairee',
   ['curseur', 'fleche', 'enregistrer'].every(k => tvCadres[k] === 'solid 3px rgb(255, 255, 255)')
     && tvCadres.ligne !== 'rgba(0, 0, 0, 0)', tvCadres);
 check('TV: OK coche une case du panneau', okCase === true && caseApres === !tvPanneau.coche, { okCase, caseApres });
-check('TV: la roue sort du parcours, une tuile au bout de la rangee ouvre le panneau',
-  tvRoue.enTete === '-1' && tvRoue.tuiles === 1 && tvRoue.auBout, tvRoue);
+check('TV: le bouton d en-tete est masque, une tuile au bout de la rangee ouvre le panneau',
+  tvRoue.enTete === 'none' && tvRoue.tuiles === 1 && tvRoue.auBout, tvRoue);
 check('TV: Retour ferme le panneau, le focus revient a la tuile',
   retourPanneau === true && apresRetour.panneau === 0 && apresRetour.focus, apresRetour);
 check('TV: Retour Samsung rend l etape d historique prise a l ouverture', etapeRendue === true, etapeRendue);
@@ -3696,6 +3704,8 @@ check('EN-TETE: montre, le bouton est blanc plein sur fond sombre',
   boutonSurvol.couleur === 'rgb(255, 255, 255)' && boutonSurvol.opacite === 1, boutonSurvol);
 check('EN-TETE: l icone est assez grande pour paraitre aussi blanche que le libelle',
   boutonSurvol.icone > 1.2, boutonSurvol.icone);
+check('TV: toutes les rangees masquees, le bouton d en-tete reste affiche et atteignable',
+  !!seulAccesTv && seulAccesTv.affiche && seulAccesTv.tabindex === null, seulAccesTv);
 check('EN-TETE: au tactile, toujours visible', boutonTactile > 0.5, boutonTactile);
 check('D11: la roue des reglages est une icone dessinee, pas un emoji', prefs.roueSvg && !prefs.roueEmoji, { svg: prefs.roueSvg, emoji: prefs.roueEmoji });
 check('TV LISTE: le serveur, le profil et le dossier ont une liste a nous ; la liste native est cachee',
