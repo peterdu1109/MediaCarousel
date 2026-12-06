@@ -40,6 +40,9 @@
     // Premier délai avant de réessayer un accueil resté sans rangée. Il double à chaque
     // rendu vide, jusqu'à CACHE_TTL ; une navigation le lève — voir render().
     var EMPTY_RETRY_DELAY = 2000;
+    // Durée de mémoire d'une liste vide du plugin : assez pour une reconstruction de l'accueil,
+    // assez court pour qu'un ajout récent apparaisse vite.
+    var EMPTY_LIST_TTL = 45 * 1000;
 
     var cache = {};
     var HOME_CONTAINER_CLASS = 'homeSectionsContainer';
@@ -3615,8 +3618,11 @@
      * Mémorise le résultat d'une requête pendant CACHE_TTL. Un échec n'est jamais mémorisé :
      * une panne passagère ne doit pas condamner la rangée pour cinq minutes. Une réponse vide
      * de /Items l'est (genre sans titre dans une bibliothèque, aucun historique) : sans cela,
-     * chaque retour sur l'accueil la redemandait. Les listes vides du plugin restent
-     * redemandées : le serveur peut être en train de les calculer.
+     * chaque retour sur l'accueil la redemandait. Une liste vide du plugin (« De retour »
+     * sans ajout récent) n'est gardée que EMPTY_LIST_TTL : le serveur peut être en train de
+     * la calculer, mais la redemander à chaque reconstruction de l'accueil coûtait une
+     * requête de plus à chaque visite. Un rendu qui ne pose rien les oublie (voir
+     * noteRenderOutcome) : le réessai de render() les redemande.
      */
     function loadCached(path, params) {
         // Le compte fait partie de la clé : ces listes sont filtrées pour chaque appelant.
@@ -3625,13 +3631,15 @@
         var entry = cache[key];
         var now = Date.now();
 
-        if (entry && now - entry.time < CACHE_TTL) {
+        if (entry && now - entry.time < (entry.ttl || CACHE_TTL)) {
             return Promise.resolve(entry.value);
         }
 
         return loadList(path, params).then(function (value) {
             if (value.length || (path === 'Items' && !value.failed)) {
                 cache[key] = { time: now, value: value };
+            } else if (!value.failed && path.indexOf('MediaCarousel/') === 0) {
+                cache[key] = { time: now, value: value, ttl: EMPTY_LIST_TTL };
             }
             return value;
         });
@@ -4890,6 +4898,13 @@
             emptyUntil = 0;
             return;
         }
+
+        // Rien de posé : les listes vides mémorisées sont redemandées au prochain essai.
+        Object.keys(cache).forEach(function (key) {
+            if (cache[key].ttl) {
+                delete cache[key];
+            }
+        });
 
         emptyStreak += 1;
         emptyUntil = Date.now()

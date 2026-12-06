@@ -100,6 +100,8 @@ const stub = () => {
           { Rank: 2, Name: 'Present', Item: { Id: 'idg', Name: 'Present', ServerId: 'server-1', IsFolder: false, ImageTags: { Primary: 't' } } }
         ]
       });
+      if (url.includes('Rows/Returning') && window.__returningFail) return Promise.reject(new Error('panne'));
+      if (url.includes('Rows/Returning') && window.__returningEmpty) return Promise.resolve({ Items: [] });
       if (url.includes('Rows/Returning')) return Promise.resolve({
         Items: [1, 2].map(i => ({
           Rank: i, Name: 'Serie ' + i,
@@ -3264,6 +3266,47 @@ const rafaleMesure = await rafale.evaluate(() => new Promise((resolve) => {
 await rafale.close();
 
 
+// Point 37 : une liste vide du plugin est gardee 45 s (pas redemandee a chaque reconstruction),
+// une panne n'est jamais gardee, et un rendu qui ne pose rien oublie les listes vides.
+async function pageListeVide(drapeau) {
+  const vue = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  vue.on('pageerror', e => errors.push('pageerror(lot B listes): ' + e.message));
+  await vue.clock.install();
+  await vue.goto('file://' + path.join(here, 'home.html'));
+  await vue.evaluate(stub);
+  await vue.evaluate((d) => { window[d] = true; }, drapeau);
+  await vue.evaluate(script);
+  await vue.waitForFunction(() => document.querySelectorAll('.mc-row').length >= 9, { timeout: 8000 });
+  return vue;
+}
+const reconstruire = (vue) => vue.evaluate(() => {
+  document.querySelectorAll('.mc-row').forEach(r => r.remove());
+  document.querySelector('#homeTab .homeSectionsContainer').appendChild(document.createElement('div'));
+});
+const appelsRetour = (vue) => vue.evaluate(() => window.__calls.filter(c => c.includes('Rows/Returning')).length);
+
+const listeVide = await pageListeVide('__returningEmpty');
+const videAvant = await appelsRetour(listeVide);
+await reconstruire(listeVide);
+await listeVide.clock.runFor(1000);
+await listeVide.waitForFunction(() => document.querySelectorAll('.mc-row').length >= 9, { timeout: 8000 });
+const videApresReconstruction = await appelsRetour(listeVide);
+await listeVide.clock.fastForward(46000);
+await reconstruire(listeVide);
+await listeVide.clock.runFor(1000);
+await listeVide.waitForFunction(() => document.querySelectorAll('.mc-row').length >= 9, { timeout: 8000 });
+const videApresExpiration = await appelsRetour(listeVide);
+await listeVide.close();
+
+const listePanne = await pageListeVide('__returningFail');
+const panneAvant = await appelsRetour(listePanne);
+await reconstruire(listePanne);
+await listePanne.clock.runFor(1000);
+await listePanne.waitForFunction(() => document.querySelectorAll('.mc-row').length >= 9, { timeout: 8000 });
+const panneApres = await appelsRetour(listePanne);
+await listePanne.close();
+
+
 await browser.close();
 
 let failed = 0;
@@ -3372,7 +3415,7 @@ check('reinjection apres reconstruction', afterRebuild === 10, afterRebuild);
 check('PAUSE 12.1: quitter l accueil n echoue plus sur nos bandes, etalons compris',
   pause121.resultat === 'ok' && pause121.notres > 10, pause121);
 const extraCalls = callsAfterRebuild.slice(callsBeforeRebuild.length);
-check('CACHE: aucun endpoint du plugin refait apres reconstruction de l accueil',
+check('CACHE: aucun endpoint du plugin (listes non vides) refait apres reconstruction de l accueil',
   extraCalls.every(c => !c.startsWith('MediaCarousel/')), extraCalls);
 check('CACHE: aucune requete refaite apres reconstruction, genre sans titre compris',
   extraCalls.length === 0, extraCalls);
@@ -4011,6 +4054,12 @@ check('LOT A 9: Reinitialiser en echec : message visible, au-dessus du panneau q
     && prefsEchecReset.audessus && prefsEchecReset.panneau, prefsEchecReset);
 check('LOT B 35: une mutation toutes les 100 ms ne repousse pas le rendu (rangees avant 600 ms)',
   rafaleMesure.posee !== null && rafaleMesure.posee < 600, rafaleMesure);
+check('LOT B 37: liste vide du plugin gardee apres reconstruction (pas redemandee)',
+  videAvant === 1 && videApresReconstruction === 1, { videAvant, videApresReconstruction });
+check('LOT B 37: liste vide du plugin redemandee apres 45 s',
+  videApresExpiration === 2, { videApresExpiration });
+check('LOT B 37: une panne du plugin n est pas gardee (redemandee a la reconstruction)',
+  panneAvant === 1 && panneApres === 2, { panneAvant, panneApres });
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');
