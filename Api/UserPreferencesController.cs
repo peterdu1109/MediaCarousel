@@ -94,6 +94,12 @@ public class UserPreferencesController : ControllerBase
         }
 
         // Le résultat de la validation est enregistré, jamais l'objet reçu.
+        // Le panneau n'envoie que ce que le compte a changé : le reste garde son choix enregistré.
+        if (preferences?.Merge == true)
+        {
+            preferences = UserPreferenceRules.Merge(_store.Get(userId), preferences);
+        }
+
         var clean = UserPreferenceRules.Sanitize(preferences);
         _store.Save(userId, clean);
 

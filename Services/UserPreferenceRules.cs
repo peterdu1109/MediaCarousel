@@ -107,6 +107,44 @@ public static class UserPreferenceRules
     }
 
     /// <summary>
+    /// Fusionne des choix modifiés avec ceux déjà enregistrés.
+    /// </summary>
+    /// <remarks>
+    /// Le panneau n'envoie que ce que le compte a changé : ce qu'il n'a pas touché — une couleur
+    /// choisie plus tôt, une rangée masquée que l'administrateur a coupée depuis et que le panneau
+    /// ne propose donc plus — garde sa valeur enregistrée. Une rangée renvoyée à <see langword="true"/>
+    /// redevient « suit le serveur » : seule la valeur masquée s'enregistre.
+    /// </remarks>
+    /// <param name="stored">Les choix enregistrés, éventuellement <see langword="null"/>.</param>
+    /// <param name="changes">Les choix modifiés, reçus du client.</param>
+    /// <returns>Les choix à valider puis enregistrer.</returns>
+    public static UserRowPreferences Merge(UserRowPreferences? stored, UserRowPreferences changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+
+        static bool? Row(bool? incoming, bool? previous)
+            => incoming is null ? previous : (incoming.Value ? null : false);
+
+        return new UserRowPreferences
+        {
+            EnableHomeRows = Row(changes.EnableHomeRows, stored?.EnableHomeRows),
+            ShowLocalRow = Row(changes.ShowLocalRow, stored?.ShowLocalRow),
+            ShowAllTimeRow = Row(changes.ShowAllTimeRow, stored?.ShowAllTimeRow),
+            ShowGlobalRow = Row(changes.ShowGlobalRow, stored?.ShowGlobalRow),
+            ShowReturningRow = Row(changes.ShowReturningRow, stored?.ShowReturningRow),
+            ShowNeverPlayedRow = Row(changes.ShowNeverPlayedRow, stored?.ShowNeverPlayedRow),
+            ShowBecauseRow = Row(changes.ShowBecauseRow, stored?.ShowBecauseRow),
+            ShowStudioRow = Row(changes.ShowStudioRow, stored?.ShowStudioRow),
+            ShowGenreRows = Row(changes.ShowGenreRows, stored?.ShowGenreRows),
+            HideNativeSections = changes.HideNativeSections ?? stored?.HideNativeSections,
+            RowOrder = changes.RowOrder ?? stored?.RowOrder,
+            HighlightColor = changes.HighlightColor ?? stored?.HighlightColor,
+            RankNumberScale = changes.RankNumberScale ?? stored?.RankNumberScale,
+            RankRowScale = changes.RankRowScale ?? stored?.RankRowScale
+        };
+    }
+
+    /// <summary>
     /// Applique les choix d'un compte sur les réglages du serveur.
     /// </summary>
     /// <remarks>

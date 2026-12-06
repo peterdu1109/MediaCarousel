@@ -21,6 +21,12 @@ namespace JellyfinCarouselPlugin.Configuration;
 /// </remarks>
 public sealed class UserRowPreferences
 {
+    /// <summary>
+    /// Obtient ou définit si ce corps ne porte que les choix MODIFIÉS : le serveur les fusionne
+    /// alors avec ceux déjà enregistrés, au lieu de les remplacer. Jamais enregistré.
+    /// </summary>
+    public bool? Merge { get; set; }
+
     /// <summary>Obtient ou définit l'affichage des rangées du plugin, ou <see langword="null"/>.</summary>
     public bool? EnableHomeRows { get; set; }
 

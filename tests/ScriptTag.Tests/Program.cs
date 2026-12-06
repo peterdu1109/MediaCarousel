@@ -464,6 +464,26 @@ Check("PREFS: des preferences vides valent aucune preference",
     UserPreferenceRules.Sanitize(new UserRowPreferences()) is null);
 Check("PREFS: null reste null", UserPreferenceRules.Sanitize(null) is null);
 
+// D35 / D36 : le panneau n'envoie que ce que le compte a change ; le reste garde son choix.
+var enregistre = new UserRowPreferences { ShowStudioRow = false, HighlightColor = "#112233", RankNumberScale = 80 };
+var fusion = UserPreferenceRules.Merge(enregistre, new UserRowPreferences { ShowLocalRow = false, Merge = true });
+Check("FUSION: une rangée masquée que le panneau ne propose plus garde son masquage (D35)",
+    fusion.ShowStudioRow == false);
+Check("FUSION: une couleur et une taille non touchées gardent leur valeur (D36)",
+    fusion.HighlightColor == "#112233" && fusion.RankNumberScale == 80);
+Check("FUSION: la rangée modifiée est prise", fusion.ShowLocalRow == false);
+var rallumee = UserPreferenceRules.Merge(enregistre, new UserRowPreferences { ShowStudioRow = true, Merge = true });
+Check("FUSION: une rangée recochée redevient « suit le serveur » (rien d'enregistré à vrai)",
+    rallumee.ShowStudioRow is null);
+var recolore = UserPreferenceRules.Merge(enregistre, new UserRowPreferences { HighlightColor = "#445566", Merge = true });
+Check("FUSION: un choix modifié remplace l'ancien", recolore.HighlightColor == "#445566" && recolore.RankNumberScale == 80);
+Check("FUSION: sans rien d'enregistré, seul le changement est retenu",
+    UserPreferenceRules.Sanitize(UserPreferenceRules.Merge(null, new UserRowPreferences { Merge = true, RankRowScale = 90 }))?.HighlightColor is null);
+Check("FUSION: rien de modifié ni d'enregistré donne des choix vides",
+    UserPreferenceRules.Sanitize(UserPreferenceRules.Merge(null, new UserRowPreferences { Merge = true })) is null);
+Check("FUSION: Merge n'est jamais enregistré",
+    UserPreferenceRules.Sanitize(new UserRowPreferences { Merge = true, HighlightColor = "#112233" })?.Merge is null);
+
 // La couleur part dans une feuille de styles construite par concatenation.
 Check("PREFS: une couleur valide est conservee",
     UserPreferenceRules.Sanitize(new UserRowPreferences { HighlightColor = "#ABCDEF" })?.HighlightColor == "#ABCDEF");
@@ -1360,6 +1380,10 @@ Check("DROITS: total du compte plus grand (autre bibliotheque exclue) : le decom
     CatalogVisibility.Limit(5, 40) == 5);
 Check("DROITS: total inconnu : rien n'est publie",
     CatalogVisibility.Limit(5, null) == 0);
+var codePrefs = CodeSansCommentaires(Path.Combine("Api", "UserPreferencesController.cs"));
+Check("FUSION: la route fusionne avant de valider quand le client le demande",
+    codePrefs.Contains("preferences?.Merge == true") && codePrefs.IndexOf("UserPreferenceRules.Merge", StringComparison.Ordinal)
+        < codePrefs.IndexOf("UserPreferenceRules.Sanitize", StringComparison.Ordinal));
 var codeCatalogue = CodeSansCommentaires(Path.Combine("Api", "CatalogController.cs"));
 Check("DROITS: le catalogue borne le decompte d'un compte restreint par ce qu'il voit",
     codeCatalogue.Contains("CatalogVisibility.Limit(count, CountForAccount(restrictedUser, kind, entry.ItemId))"));

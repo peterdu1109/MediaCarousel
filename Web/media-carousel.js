@@ -4436,6 +4436,8 @@
         wirePreferences(backdrop, order);
         wirePrefsKeys(backdrop);
         showScale(backdrop);
+        // Ce que le panneau montrait à l'ouverture : « Enregistrer » n'envoie que la différence.
+        backdrop.mcInitial = readPreferenceControls(backdrop);
 
         var dialog = backdrop.querySelector('.mc-prefs');
         if (dialog) {
@@ -4749,36 +4751,73 @@
     }
 
     /**
-     * Lit le panneau et en fait des préférences.
-     *
-     * Ordre, couleur et taille deviennent des choix EXPLICITES. Une rangée, elle, ne
-     * s'enregistre que masquée : cochée, elle suit le serveur. Enregistrées toutes à vrai,
-     * une rangée que l'administrateur coupait puis rallumait plus tard ne revenait jamais
-     * chez ce compte. C'est « Réinitialiser » qui rend le compte au serveur.
+     * Lit l'état des réglages du panneau : l'ordre, les rangées cochées, la couleur, les tailles.
      */
-    function collectPreferences(backdrop) {
+    function readPreferenceControls(backdrop) {
         var items = backdrop.querySelectorAll('.mc-prefs li');
-        var ids = [];
-        var preferences = {
-            RowOrder: '',
-            HighlightColor: backdrop.querySelector('#mc-prefs-color').value,
-            RankNumberScale: parseInt(backdrop.querySelector('#mc-prefs-scale').value, 10),
-            RankRowScale: parseInt(backdrop.querySelector('#mc-prefs-row-scale').value, 10),
-            HideNativeSections: backdrop.querySelector('#mc-prefs-hide').checked
+        var state = {
+            ids: [],
+            checked: {},
+            color: backdrop.querySelector('#mc-prefs-color').value,
+            scale: parseInt(backdrop.querySelector('#mc-prefs-scale').value, 10),
+            rowScale: parseInt(backdrop.querySelector('#mc-prefs-row-scale').value, 10),
+            hide: backdrop.querySelector('#mc-prefs-hide').checked
         };
 
         for (var i = 0; i < items.length; i++) {
             var id = items[i].getAttribute('data-row');
-            var toggle = ROW_TOGGLES[id];
 
-            ids.push(id);
+            state.ids.push(id);
 
-            if (toggle && !items[i].querySelector('input[type=checkbox]').checked) {
-                preferences[toggle] = false;
+            if (ROW_TOGGLES[id]) {
+                state.checked[ROW_TOGGLES[id]] = items[i].querySelector('input[type=checkbox]').checked;
             }
         }
 
-        preferences.RowOrder = ids.join(',');
+        return state;
+    }
+
+    /**
+     * Lit le panneau et n'en garde que ce que le compte a CHANGÉ depuis son ouverture.
+     *
+     * Le serveur fusionne ces changements avec les choix déjà enregistrés (`Merge`). Un réglage
+     * touché devient un choix explicite ; un réglage laissé tel quel ne se fige pas, et reste
+     * ce qu'il était : suivre le serveur, ou un choix fait plus tôt. Une rangée recochée est
+     * envoyée à vrai, que le serveur range de nouveau sous « suit le serveur ». Une rangée que
+     * le panneau ne propose plus (coupée par l'administrateur) n'est jamais envoyée : son
+     * masquage enregistré survit à la coupure. C'est « Réinitialiser » qui rend tout au serveur.
+     */
+    function collectPreferences(backdrop) {
+        var now = readPreferenceControls(backdrop);
+        var then = backdrop.mcInitial || {};
+        var preferences = { Merge: true };
+
+        if (now.ids.join(',') !== (then.ids || []).join(',')) {
+            preferences.RowOrder = now.ids.join(',');
+        }
+
+        if (now.color !== then.color) {
+            preferences.HighlightColor = now.color;
+        }
+
+        if (now.scale !== then.scale) {
+            preferences.RankNumberScale = now.scale;
+        }
+
+        if (now.rowScale !== then.rowScale) {
+            preferences.RankRowScale = now.rowScale;
+        }
+
+        if (now.hide !== then.hide) {
+            preferences.HideNativeSections = now.hide;
+        }
+
+        Object.keys(now.checked).forEach(function (toggle) {
+            if (now.checked[toggle] !== (then.checked || {})[toggle]) {
+                preferences[toggle] = now.checked[toggle];
+            }
+        });
+
         return preferences;
     }
 

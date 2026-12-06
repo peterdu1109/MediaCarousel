@@ -1550,7 +1550,19 @@ const serveurParCompte = () => {
     ajax: (req) => {
       const corps = req.data ? JSON.parse(req.data) : null;
       window.__appels.push(window.__user + ' ' + req.type + ' ' + req.url.split('?')[0]);
-      if (req.type === 'POST') { window.__prefs[window.__user] = corps; }
+      if (req.type === 'POST') {
+        // Comme UserPreferenceRules.Merge : les choix modifies se fondent dans ceux deja
+        // enregistres ; une rangee renvoyee a vrai redevient « suit le serveur ».
+        if (corps && corps.Merge === true) {
+          const fusion = Object.assign({}, window.__prefs[window.__user] || {});
+          Object.keys(corps).forEach((k) => {
+            if (k === 'Merge') { return; }
+            if (corps[k] === true && bascules.indexOf(k) !== -1) { delete fusion[k]; } else { fusion[k] = corps[k]; }
+          });
+          window.__prefs[window.__user] = fusion;
+          window.__dernierEnvoi = corps;
+        } else { window.__prefs[window.__user] = corps; }
+      }
       if (req.type === 'DELETE') { delete window.__prefs[window.__user]; }
       return Promise.resolve({});
     }
@@ -1648,6 +1660,32 @@ await taille80.vue.click('.mc-prefs-save');
 await taille80.vue.waitForTimeout(600);
 const tailleEnvoyee = await taille80.vue.evaluate(() => window.__prefs.A && window.__prefs.A.RankRowScale);
 for (const t of [taille100, taille80, taille120, tailleHors]) { await t.vue.close(); }
+
+// D35 / D36 : le panneau n'envoie que ce que le compte a change, et une rangee masquee que le
+// panneau ne propose plus (coupee par l'administrateur) garde son masquage enregistre.
+const fusionPage = await pageAudit({ avant: "window.__prefs.A = { ShowStudioRow: false, HighlightColor: '#123456', RankNumberScale: 60 };" });
+await fusionPage.waitForSelector('.mc-prefs-open');
+await fusionPage.click('.mc-prefs-open');
+await fusionPage.evaluate(() => {
+  const c = document.querySelector('#mc-prefs-row-scale');
+  c.value = '90';
+  c.dispatchEvent(new Event('input', { bubbles: true }));
+});
+await fusionPage.click('.mc-prefs-save');
+await fusionPage.waitForFunction(() => window.__dernierEnvoi, { timeout: 4000 });
+const fusionRes = await fusionPage.evaluate(() => ({ envoye: window.__dernierEnvoi, garde: window.__prefs.A }));
+await fusionPage.close();
+
+// Une rangee recochee repart a vrai : le serveur la range sous « suit le serveur ».
+const recochePage = await pageAudit({ avant: "window.__prefs.A = { ShowLocalRow: false };" });
+await recochePage.waitForSelector('.mc-prefs-open');
+await recochePage.click('.mc-prefs-open');
+const recocheAvant = await recochePage.evaluate(() => document.querySelector('.mc-prefs li input[type=checkbox]').checked);
+await recochePage.evaluate(() => { document.querySelector('.mc-prefs li input[type=checkbox]').checked = true; });
+await recochePage.click('.mc-prefs-save');
+await recochePage.waitForFunction(() => window.__dernierEnvoi, { timeout: 4000 });
+const recocheRes = await recochePage.evaluate(() => ({ envoye: window.__dernierEnvoi, garde: window.__prefs.A }));
+await recochePage.close();
 
 // CONNEXION TARDIVE — l'ecran de connexion reste affiche une minute avant que le compte
 // se connecte. L'horloge est simulee : la minute passe en un instant. `runFor` et non
@@ -3771,8 +3809,8 @@ check('PREFS: la rangee decochee part a false', enregistre.premiereMasquee === f
 check('PREFS: l ordre du panneau est celui envoye',
   enregistre.ordre === 'local,global,alltime,returning,neverplayed,because,studios,genres',
   enregistre.ordre);
-check('PREFS: couleur et echelle accompagnent l envoi',
-  /^#[0-9a-f]{3,8}$/i.test(enregistre.couleur) && enregistre.echelle === 100, enregistre);
+check('PREFS: couleur et echelle non touchees ne partent pas (D36)',
+  enregistre.couleur === undefined && enregistre.echelle === undefined, enregistre);
 check('PREFS: le panneau se ferme apres enregistrement', enregistre.ferme === true, enregistre);
 check('PREFS: la reinitialisation part en DELETE', reinitialise === 'DELETE', reinitialise);
 check('TV: les petits textes de la fenetre de demande font 20 px au moins',
@@ -3868,10 +3906,20 @@ check('BASCULE: la couleur personnelle du compte precedent ne le suit pas',
   basculeB.accent.toLowerCase() === '#775bf4', basculeB.accent);
 check('CURSEUR: il s ouvre sur la valeur en vigueur, en pourcentage',
   curseurOuvert.valeur === '100' && curseurOuvert.min === '40' && curseurOuvert.max === '100', curseurOuvert);
-check('CURSEUR: enregistrer sans y toucher renvoie 100',
-  curseurApres.envoye === 100, curseurApres);
+check('CURSEUR: enregistrer sans y toucher n envoie aucune taille (D36)',
+  curseurApres.envoye === undefined, curseurApres);
 check('CURSEUR: enregistrer sans y toucher ne change pas la taille du chiffre',
   Math.abs(curseurApres.chiffre - chiffreAvant) < 0.5, [chiffreAvant, curseurApres.chiffre]);
+check('FUSION: seule la taille modifiee est envoyee, avec Merge',
+  fusionRes.envoye.Merge === true && fusionRes.envoye.RankRowScale === 90
+    && fusionRes.envoye.HighlightColor === undefined && fusionRes.envoye.RankNumberScale === undefined
+    && fusionRes.envoye.ShowStudioRow === undefined && fusionRes.envoye.RowOrder === undefined, fusionRes.envoye);
+check('FUSION: le masquage d une rangee non proposee survit (D35), la couleur et la taille du chiffre aussi (D36)',
+  fusionRes.garde.ShowStudioRow === false && fusionRes.garde.HighlightColor === '#123456'
+    && fusionRes.garde.RankNumberScale === 60 && fusionRes.garde.RankRowScale === 90, fusionRes.garde);
+check('FUSION: une rangee masquee puis recochee part a vrai et n est plus enregistree masquee',
+  recocheAvant === false && recocheRes.envoye.ShowLocalRow === true && recocheRes.garde.ShowLocalRow === undefined,
+  [recocheAvant, recocheRes]);
 check('CONNEXION: un compte connecte apres une minute a bien ses rangees',
   connexionTardive === 3, connexionTardive);
 check('CUL-DE-SAC: tout masquer laisse un acces au panneau',
