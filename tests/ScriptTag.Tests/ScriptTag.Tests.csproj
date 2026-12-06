@@ -30,6 +30,7 @@
     <Compile Include="../../Services/SeerrRules.cs" />
     <Compile Include="../../Services/SeerrHttp.cs" />
     <Compile Include="../../Services/StatusRules.cs" />
+    <Compile Include="../../Services/RowTitles.cs" />
     <Compile Include="../../Services/UserPreferenceRules.cs" />
     <Compile Include="../../Configuration/UserRowPreferences.cs" />
     <Compile Include="../../Api/ClientOptionsDto.cs" />

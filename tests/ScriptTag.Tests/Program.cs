@@ -1600,6 +1600,19 @@ Check("ETAT: un calcul sans titre garde sa date",
     StatusRules.IsComputed(calculVide) && StatusRules.StampOf(calculVide) == calculVide.GeneratedUtc
     && StatusRules.StampOf(new CatalogSnapshot(CatalogKind.Studios, Array.Empty<CatalogEntry>())) is not null);
 
+
+// Titres de rangees : le defaut francais part vide, le script le traduit.
+Check("TITRES: un titre reste a sa valeur francaise par defaut part vide",
+    RowTitles.ForClient("Top 10 mondial", "Top 10 mondial") == string.Empty
+    && RowTitles.ForClient(" Top 10 mondial ", "Top 10 mondial") == string.Empty
+    && RowTitles.ForClient(null, "Top 10 mondial") == string.Empty);
+Check("TITRES: un titre modifie par l'administrateur passe tel quel",
+    RowTitles.ForClient("Le meilleur du moment", "Top 10 mondial") == "Le meilleur du moment");
+var codeOptionsClient = CodeSansCommentaires(Path.Combine("Api", "TopListsController.cs"));
+Check("TITRES: les neuf titres des options passent par la regle",
+    System.Text.RegularExpressions.Regex.Matches(codeOptionsClient, @"RowTitles\.ForClient\(config\.\w+RowTitle, defaults\.\w+RowTitle\)").Count == 9
+    && !codeOptionsClient.Contains("= config.LocalRowTitle,", StringComparison.Ordinal));
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 
