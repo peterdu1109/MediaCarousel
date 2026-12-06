@@ -1432,7 +1432,7 @@ Check("HORS-LIGNE: la lecture d'etat et celle du synopsis consultent la memoire 
 
 // Accessibilite du script (audit F3 a F7). Le script ne se charge pas hors navigateur : le
 // controle porte sur son texte. Les comportements sont aussi eprouves dans home-rows.test.mjs.
-var scriptAccueil = File.ReadAllText(Path.Combine("Web", "media-carousel.js"));
+var scriptAccueil = racine is null ? string.Empty : File.ReadAllText(Path.Combine(racine.FullName, "Web", "media-carousel.js"));
 var corpsDefilement = CorpsEntre(scriptAccueil, "function scrollBy(direction)", "previous.addEventListener");
 Check("A11Y: le defilement par fleche respecte prefers-reduced-motion",
     corpsDefilement.Contains("!prefersReducedMotion()", StringComparison.Ordinal)
