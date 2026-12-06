@@ -1635,10 +1635,14 @@ Check("SEERR: les options et le choix d'une demande passent par le droit avance 
 // Verrou du recalcul : une ecriture qui leve ne doit pas le garder.
 var codeRecalculVerrou = CodeSansCommentaires(Path.Combine("Services", "TopListRefreshService.cs"));
 var apresFinallyVerrou = codeRecalculVerrou[codeRecalculVerrou.IndexOf("plugin.SaveCollectionIds(", StringComparison.Ordinal)..];
+// Chaque repere doit exister : un IndexOf a -1 satisferait les comparaisons d'ordre sans rien prouver.
+var posMessageVerrou = apresFinallyVerrou.IndexOf("Les identifiants des collections n'ont pas pu", StringComparison.Ordinal);
+var posCatchVerrou = apresFinallyVerrou.IndexOf("catch (Exception ex)", StringComparison.Ordinal);
+var posFinallyVerrou = apresFinallyVerrou.IndexOf("finally", StringComparison.Ordinal);
+var posReleaseVerrou = apresFinallyVerrou.IndexOf("_gate.Release()", StringComparison.Ordinal);
 Check("RECALCUL: l'ecriture des identifiants est rattrapee, le verrou est rendu quoi qu'il arrive",
-    apresFinallyVerrou.Contains("Les identifiants des collections n'ont pas pu", StringComparison.Ordinal)
-    && apresFinallyVerrou.IndexOf("_gate.Release()", StringComparison.Ordinal) > apresFinallyVerrou.IndexOf("finally", StringComparison.Ordinal)
-    && apresFinallyVerrou.IndexOf("catch (Exception ex)", StringComparison.Ordinal) < apresFinallyVerrou.IndexOf("_gate.Release()", StringComparison.Ordinal));
+    posMessageVerrou >= 0 && posCatchVerrou >= 0 && posFinallyVerrou >= 0 && posReleaseVerrou >= 0
+    && posCatchVerrou < posFinallyVerrou && posFinallyVerrou < posReleaseVerrou);
 
 // Calcul sans resultat : la date est gardee, la page ne dit plus « en attente du premier calcul ».
 Check("ETAT: un instantane jamais calcule n'a pas de date",
