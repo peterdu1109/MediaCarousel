@@ -84,6 +84,40 @@ public sealed class CatalogCounter
 
         bucket.Add(trimmed, libraryId);
     }
+
+    /// <summary>
+    /// Comptabilise un titre portant plusieurs noms, dans une bibliothèque donnée.
+    /// </summary>
+    /// <remarks>
+    /// Deux noms que le comparateur ramène à la même clé — « Walt Disney Pictures » et
+    /// « Walt Disney Animation Studios » — comptent pour un seul titre : sans cela le titre
+    /// serait compté deux fois dans le total comme dans la ventilation par bibliothèque.
+    /// </remarks>
+    /// <param name="names">Noms attachés au titre, tels qu'écrits par la source.</param>
+    /// <param name="libraryId">Bibliothèque dont provient le titre.</param>
+    public void AddTitle(IEnumerable<string?> names, Guid libraryId)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+
+        var seen = new HashSet<string>(_buckets.Comparer);
+
+        foreach (var name in names)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            var key = _keySelector(name.Trim());
+
+            if (key.Length == 0 || !seen.Add(key))
+            {
+                continue;
+            }
+
+            Add(name, libraryId);
+        }
+    }
 }
 
 /// <summary>

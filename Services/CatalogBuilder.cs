@@ -100,15 +100,8 @@ public sealed class CatalogBuilder
                     continue;
                 }
 
-                foreach (var studio in item.Studios)
-                {
-                    studioCounter.Add(studio, library.Id);
-                }
-
-                foreach (var genre in item.Genres)
-                {
-                    genreCounter.Add(genre, library.Id);
-                }
+                studioCounter.AddTitle(item.Studios, library.Id);
+                genreCounter.AddTitle(item.Genres, library.Id);
 
                 scanned++;
             }

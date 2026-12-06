@@ -227,6 +227,17 @@ trimmed.Add("Action", filmotheque);
 trimmed.Add("  Action  ", filmotheque);
 Check("COMPTAGE: espaces de bord ignores", trimmed.Buckets.Count == 1 && trimmed.Buckets["Action"].ByVariant.Count == 1);
 
+// Un titre aux deux libelles d'un meme studio (ou d'un meme genre, a la casse pres) ne compte
+// qu'une fois : le total, la ventilation par bibliotheque et le seuil en dependent.
+var doublons = NewStudioCounter();
+doublons.AddTitle(new[] { "Walt Disney Pictures", "Walt Disney Animation Studios" }, filmotheque);
+doublons.AddTitle(new[] { "Walt Disney Pictures" }, jeunesse);
+Check("COMPTAGE: deux libelles du meme studio sur un titre comptent une fois", doublons.Buckets["walt disney"].Total == 2);
+Check("COMPTAGE: la ventilation ne double pas non plus", doublons.Buckets["walt disney"].ByLibrary[filmotheque] == 1 && doublons.Buckets["walt disney"].ByLibrary[jeunesse] == 1);
+var genresDoubles = NewGenreCounter();
+genresDoubles.AddTitle(new[] { "Action", "action", "Comédie" }, filmotheque);
+Check("COMPTAGE: deux graphies d'un meme genre sur un titre comptent une fois", genresDoubles.Buckets["Action"].Total == 1 && genresDoubles.Buckets["Comédie"].Total == 1);
+
 // ---------------------------------------------------------------------------
 // Choix de la variante affichee.
 //
