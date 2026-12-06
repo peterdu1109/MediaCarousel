@@ -14,15 +14,16 @@ public sealed class CatalogSnapshot
     /// <param name="kind">Nature du catalogue.</param>
     /// <param name="entries">Entrées déjà triées par nombre de titres décroissant.</param>
     public CatalogSnapshot(CatalogKind kind, IReadOnlyList<CatalogEntry> entries)
-        : this(kind, entries, DateTime.UtcNow)
+        : this(kind, entries, DateTime.UtcNow, true)
     {
     }
 
-    private CatalogSnapshot(CatalogKind kind, IReadOnlyList<CatalogEntry> entries, DateTime generatedUtc)
+    private CatalogSnapshot(CatalogKind kind, IReadOnlyList<CatalogEntry> entries, DateTime generatedUtc, bool computed)
     {
         Kind = kind;
         Entries = entries;
         GeneratedUtc = generatedUtc;
+        Computed = computed;
     }
 
     /// <summary>
@@ -36,6 +37,11 @@ public sealed class CatalogSnapshot
     public DateTime GeneratedUtc { get; }
 
     /// <summary>
+    /// Obtient une valeur indiquant si une agrégation a eu lieu : un catalogue calculé peut être vide.
+    /// </summary>
+    public bool Computed { get; }
+
+    /// <summary>
     /// Obtient les entrées, classées par nombre de titres décroissant.
     /// </summary>
     public IReadOnlyList<CatalogEntry> Entries { get; }
@@ -45,7 +51,7 @@ public sealed class CatalogSnapshot
     /// </summary>
     /// <param name="kind">Nature du catalogue.</param>
     /// <returns>Un catalogue sans entrée.</returns>
-    public static CatalogSnapshot Empty(CatalogKind kind) => new(kind, Array.Empty<CatalogEntry>());
+    public static CatalogSnapshot Empty(CatalogKind kind) => new(kind, Array.Empty<CatalogEntry>(), DateTime.UtcNow, false);
 
     /// <summary>
     /// Reconstitue un catalogue lu depuis le disque, en conservant sa date d'agrégation d'origine.
@@ -57,5 +63,5 @@ public sealed class CatalogSnapshot
     public static CatalogSnapshot Restore(
         CatalogKind kind,
         IReadOnlyList<CatalogEntry> entries,
-        DateTime generatedUtc) => new(kind, entries, generatedUtc);
+        DateTime generatedUtc) => new(kind, entries, generatedUtc, true);
 }

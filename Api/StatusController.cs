@@ -79,7 +79,7 @@ public class StatusController : ControllerBase
 
         // Le Top mondial se lit sur ses trois listes : mêlée, ou films et séries séparés. La
         // tuile compte leurs titres ensemble et date le plus récent des calculs.
-        var globals = GlobalTopKinds.All.Select(_topListStore.Get).Where(s => s.Entries.Count > 0).ToArray();
+        var globals = GlobalTopKinds.All.Select(_topListStore.Get).Where(StatusRules.IsComputed).ToArray();
         var allTime = _topListStore.Get(TopListKind.LocalAllTime);
         var neverPlayed = _topListStore.Get(TopListKind.NeverPlayed);
         var returning = _topListStore.Get(TopListKind.ReturningSeries);
@@ -103,7 +103,7 @@ public class StatusController : ControllerBase
                 Enabled = config?.EnableLocalTop ?? false,
                 Count = local.Entries.Count,
                 Source = local.Source,
-                GeneratedUtc = local.Entries.Count > 0 ? local.GeneratedUtc : null
+                GeneratedUtc = StatusRules.StampOf(local)
             },
             GlobalTop = new SectionStatusDto
             {
@@ -117,35 +117,35 @@ public class StatusController : ControllerBase
                 Enabled = config?.EnableAllTimeRow ?? false,
                 Count = allTime.Entries.Count,
                 Source = allTime.Source,
-                GeneratedUtc = allTime.Entries.Count > 0 ? allTime.GeneratedUtc : null
+                GeneratedUtc = StatusRules.StampOf(allTime)
             },
             NeverPlayed = new SectionStatusDto
             {
                 Enabled = config?.EnableNeverPlayedRow ?? false,
                 Count = neverPlayed.Entries.Count,
                 Source = neverPlayed.Source,
-                GeneratedUtc = neverPlayed.Entries.Count > 0 ? neverPlayed.GeneratedUtc : null
+                GeneratedUtc = StatusRules.StampOf(neverPlayed)
             },
             ReturningSeries = new SectionStatusDto
             {
                 Enabled = config?.EnableReturningRow ?? false,
                 Count = returning.Entries.Count,
                 Source = returning.Source,
-                GeneratedUtc = returning.Entries.Count > 0 ? returning.GeneratedUtc : null
+                GeneratedUtc = StatusRules.StampOf(returning)
             },
             Studios = new SectionStatusDto
             {
                 Enabled = config?.EnableStudioRow ?? false,
                 Count = studios.Entries.Count,
                 Source = "Jellyfin",
-                GeneratedUtc = studios.Entries.Count > 0 ? studios.GeneratedUtc : null
+                GeneratedUtc = StatusRules.StampOf(studios)
             },
             Genres = new SectionStatusDto
             {
                 Enabled = config?.EnableGenreRows ?? false,
                 Count = genres.Entries.Count,
                 Source = "Jellyfin",
-                GeneratedUtc = genres.Entries.Count > 0 ? genres.GeneratedUtc : null
+                GeneratedUtc = StatusRules.StampOf(genres)
             },
             LastRun = new RefreshReportDto
             {

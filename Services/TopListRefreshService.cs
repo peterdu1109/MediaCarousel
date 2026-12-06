@@ -156,13 +156,24 @@ public sealed class TopListRefreshService
         {
             // Seuls les identifiants sont écrits, sur les réglages du moment : un enregistrement
             // fait pendant le recalcul n'est plus remplacé par les réglages lus à son départ.
-            if (localCollectionId is not null || globalCollectionId is not null)
+            // Une écriture qui lève ne doit pas garder le verrou : plus aucun recalcul ne partirait
+            // avant le redémarrage du serveur.
+            try
             {
-                plugin.SaveCollectionIds(localCollectionId, globalCollectionId);
+                if (localCollectionId is not null || globalCollectionId is not null)
+                {
+                    plugin.SaveCollectionIds(localCollectionId, globalCollectionId);
+                }
             }
-
-            _health.EndRun();
-            _gate.Release();
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Les identifiants des collections n'ont pas pu être enregistrés.");
+            }
+            finally
+            {
+                _health.EndRun();
+                _gate.Release();
+            }
         }
     }
 
