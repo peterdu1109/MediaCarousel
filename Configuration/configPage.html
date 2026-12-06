@@ -523,6 +523,7 @@
                                     <option value="Upcoming" data-i18n="feedUpcoming"></option>
                                 </select>
                                 <div class="fieldDescription" id="hintFeed" data-i18n="hintFeed"></div>
+                                <div class="fieldDescription" id="hintUpcomingLibrary" data-i18n="hintUpcomingLibrary" role="status" hidden></div>
                             </div>
                             <div class="selectContainer">
                                 <select is="emby-select" id="GlobalTopMediaKind" data-i18n-label="mediaKind">
@@ -831,6 +832,7 @@
                         activeRows: '{n} / {total} actives',
                         rowOrder: 'Rangées affichées, de haut en bas',
                         hintRowOrder: 'Les flèches changent la place d\'une rangée sur l\'accueil.',
+                        hintUpcomingLibrary: 'Les prochaines sorties sont rarement dans ta bibliothèque : cette rangée restera vide.',
                         rowLocal: 'Top du serveur',
                         rowAllTime: 'Les plus regardés de tous les temps',
                         rowGlobal: 'Top mondial',
@@ -841,7 +843,7 @@
                         rowGenres: 'Par genre',
                         moveUp: 'Monter : {name}',
                         moveDown: 'Descendre : {name}',
-                        rowTitle: 'Titre de la rangée',
+                        rowTitle: 'Titre de la rangée (par défaut : selon la langue du compte)',
                         returningDays: 'Épisodes ajoutés depuis (jours)',
                         seriesCount: 'Nombre de séries',
                         moviesCount: 'Nombre de films',
@@ -976,6 +978,21 @@
                         runRunning: 'Recalcul en cours…',
                         runFailed: 'Échec : {sections}',
                         runFailedDetail: 'voir le journal du serveur',
+                        runErrKeyRefused: 'clé refusée par la source',
+                        runErrNotFound: 'adresse de la source introuvable',
+                        runErrRateLimited: 'trop de demandes à la source, réessaie plus tard',
+                        runErrSourceDown: 'la source est en panne',
+                        runErrNetwork: 'la source est injoignable depuis le serveur',
+                        runErrTimeout: 'la source n\'a pas répondu à temps',
+                        runErrEmptySource: 'la source n\'a renvoyé aucun titre',
+                        failSections: {
+                            localTop: 'Top du serveur', globalTop: 'Top mondial', allTime: 'De tous les temps',
+                            neverPlayed: 'Jamais vu', returning: 'De retour', catalogs: 'Studios et genres'
+                        },
+                        figGlobalEmpty: 'calculé : 0 titre',
+                        figGlobalEmptyUpcoming: 'calculé : 0 titre (prochaines sorties, bibliothèque seule)',
+                        chipChecking: 'connexion en cours de vérification',
+                        chipSeerrFailed: 'connexion impossible',
                         runLessThanSecond: 'moins d’une seconde',
                         runNext: 'prochain {when}',
                         justNow: 'à l\'instant',
@@ -988,6 +1005,7 @@
                         sectionComputed: '{name} : {count} entrée(s), calculé le {when}',
                         sectionPlayback: ' d’après les vraies lectures',
                         sectionPending: '{name} : en attente du premier calcul',
+                        sectionEmpty: '{name} : 0 titre, calculé le {when}',
 
                         // Doublons
                         dupOne: 'Ce classement apparaîtra deux fois',
@@ -1037,6 +1055,7 @@
                         activeRows: '{n} / {total} on',
                         rowOrder: 'Rows shown, top to bottom',
                         hintRowOrder: 'The arrows move a row up or down the home page.',
+                        hintUpcomingLibrary: 'Upcoming releases are rarely in your library: this row will stay empty.',
                         rowLocal: 'Server Top',
                         rowAllTime: 'Most watched of all time',
                         rowGlobal: 'Worldwide Top',
@@ -1047,7 +1066,7 @@
                         rowGenres: 'By genre',
                         moveUp: 'Move up: {name}',
                         moveDown: 'Move down: {name}',
-                        rowTitle: 'Row title',
+                        rowTitle: 'Row title (default: follows the account language)',
                         returningDays: 'Episodes added in the last (days)',
                         seriesCount: 'Number of series',
                         moviesCount: 'Number of movies',
@@ -1179,6 +1198,21 @@
                         runRunning: 'Refreshing…',
                         runFailed: 'Failed: {sections}',
                         runFailedDetail: 'see the server log',
+                        runErrKeyRefused: 'key refused by the source',
+                        runErrNotFound: 'source address not found',
+                        runErrRateLimited: 'too many requests to the source, try again later',
+                        runErrSourceDown: 'the source is down',
+                        runErrNetwork: 'the source cannot be reached from the server',
+                        runErrTimeout: 'the source did not answer in time',
+                        runErrEmptySource: 'the source returned no title',
+                        failSections: {
+                            localTop: 'Server Top', globalTop: 'Worldwide Top', allTime: 'All time',
+                            neverPlayed: 'Never watched', returning: 'Back', catalogs: 'Studios and genres'
+                        },
+                        figGlobalEmpty: 'computed: 0 titles',
+                        figGlobalEmptyUpcoming: 'computed: 0 titles (upcoming releases, library only)',
+                        chipChecking: 'checking the connection',
+                        chipSeerrFailed: 'connection failed',
                         runLessThanSecond: 'under a second',
                         runNext: 'next {when}',
                         justNow: 'just now',
@@ -1190,6 +1224,7 @@
                         sectionComputed: '{name}: {count} item(s), computed {when}',
                         sectionPlayback: ' from real playback',
                         sectionPending: '{name}: waiting for the first refresh',
+                        sectionEmpty: '{name}: 0 titles, computed {when}',
 
                         dupOne: 'This ranking will show twice',
                         dupMany: 'Two rankings will show twice',
@@ -1900,8 +1935,22 @@
                 /* Le réglage de chaque chiffre, dans l'ordre où ils s'affichent. */
                 var tileTargets = ['LocalTopWindowDays', 'GlobalTopApiKey', 'EnableSeerrRequests', 'AllowUserPreferences'];
 
+                /* Ce que dit Seerr quand on lui parle : 'checking', 'ok' ou 'failed' ; vide tant qu'on n'a pas essayé. */
+                var seerrCheck = '';
+                var seerrCheckId = 0;
+
                 function seerrReady() {
                     return field('SeerrUrl').value.trim().length > 0 && field('SeerrApiKey').value.trim().length > 0;
+                }
+
+                /* « Prêt » seulement quand Seerr a répondu : une adresse et une clé saisies ne prouvent rien. */
+                function seerrChipState() {
+                    return seerrReady() && seerrCheck === 'ok' ? 'ok' : 'warn';
+                }
+
+                function seerrChipText() {
+                    if (!seerrReady()) { return 'chipIncomplete'; }
+                    return seerrCheck === 'ok' ? 'chipReady' : seerrCheck === 'failed' ? 'chipSeerrFailed' : 'chipChecking';
                 }
 
                 /* Les services dont dépend le plugin : un coup d'œil dit ce qui manque. */
@@ -1916,8 +1965,8 @@
                             t(status.PlaybackReporting ? 'chipPresent' : 'chipAbsent'))
                         + chip(!globalOn ? 'off' : hasKey ? 'ok' : 'warn', keyName,
                             t(!globalOn ? 'chipOff' : hasKey ? 'chipKeySet' : 'chipKeyMissing'), 'GlobalTopApiKey')
-                        + chip(!seerrOn ? 'off' : seerrReady() ? 'ok' : 'warn', 'Seerr',
-                            t(!seerrOn ? 'chipOff' : seerrReady() ? 'chipReady' : 'chipIncomplete'), 'EnableSeerrRequests')
+                        + chip(!seerrOn ? 'off' : seerrChipState(), 'Seerr',
+                            t(!seerrOn ? 'chipOff' : seerrChipText()), 'EnableSeerrRequests')
                         + chip(status.FileTransformation ? 'ok' : 'warn', 'File Transformation',
                             t(status.FileTransformation ? 'chipPresent' : 'chipFtAbsent'));
                 }
@@ -1964,6 +2013,11 @@
                         return tile('warn', t('figGlobal'), t('figGlobalNoKey'), t('figGlobalNoKeyDetail', { provider: providerName() }))
                             + tile('off', t('figRequest'), '—', t('figGlobalNoKeyDetail', { provider: providerName() }));
                     }
+                    if (!total && status.GlobalTop && status.GlobalTop.GeneratedUtc) {
+                        var emptyDetail = t(upcomingOnLibrary() ? 'figGlobalEmptyUpcoming' : 'figGlobalEmpty');
+                        return tile('warn', t('figGlobal'), '0', emptyDetail)
+                            + tile('off', t('figRequest'), '—', emptyDetail);
+                    }
                     if (!total) {
                         return tile('pending', t('figGlobal'), '—', t('figGlobalPending'))
                             + tile('pending', t('figRequest'), '—', t('figGlobalPending'));
@@ -1980,6 +2034,11 @@
                     }
 
                     return html;
+                }
+
+                function upcomingOnLibrary() {
+                    return field('EnableGlobalTop').checked && field('GlobalTopFeed').value === 'Upcoming'
+                        && field('GlobalTopLibraryOnly').checked;
                 }
 
                 function accountsTile() {
@@ -2004,6 +2063,21 @@
                     return newest;
                 }
 
+                /* Le serveur donne des codes, pas des phrases : la page les dit dans sa langue. */
+                var failureCodes = {
+                    'key-refused': 'runErrKeyRefused', 'not-found': 'runErrNotFound', 'rate-limited': 'runErrRateLimited',
+                    'source-down': 'runErrSourceDown', network: 'runErrNetwork', timeout: 'runErrTimeout',
+                    'empty-source': 'runErrEmptySource'
+                };
+
+                function failureSection(failure) {
+                    return (failure.SectionKey && T.failSections[failure.SectionKey]) || failure.Section;
+                }
+
+                function failureDetail(failure) {
+                    return t(failureCodes[failure.Code] || 'runFailedDetail');
+                }
+
                 /* Le bilan d'exécution prime sur les dates : la tolérance aux pannes conserve
                    les instantanés précédents, donc sans lui une clé expirée laisserait un
                    calcul « réussi » dont la date vieillit en silence. */
@@ -2020,13 +2094,9 @@
                         value = t('runRunning');
                         detail = '';
                     } else if (failures.length) {
-                        var firstMessage = failures[0].Message || '';
-                        if (firstMessage.length > 120) {
-                            firstMessage = firstMessage.substring(0, 120) + '…';
-                        }
                         state = 'warn';
-                        value = t('runFailed', { sections: failures.map(function (f) { return f.Section; }).join(', ') });
-                        detail = firstMessage || t('runFailedDetail');
+                        value = t('runFailed', { sections: failures.map(failureSection).join(', ') });
+                        detail = failureDetail(failures[0]);
                     } else if (newest) {
                         var parts = [formatDate(newest)];
                         if (typeof run.DurationSeconds === 'number') {
@@ -2052,6 +2122,7 @@
                 function renderStatus() {
                     var activeRows = rowToggles.filter(function (id) { return field(id).checked; }).length;
                     field('mcActiveRows').textContent = t('activeRows', { n: activeRows, total: rowToggles.length });
+                    field('hintUpcomingLibrary').hidden = !upcomingOnLibrary();
 
                     if (!status) {
                         return;
@@ -2086,7 +2157,7 @@
                             }
 
                             if (when) {
-                                parts.push(t('sectionComputed', { name: T.sections[keys[k]], count: data.Count || 0, when: when })
+                                parts.push(t(data.Count ? 'sectionComputed' : 'sectionEmpty', { name: T.sections[keys[k]], count: data.Count || 0, when: when })
                                     + (data.Source === 'PlaybackReporting' ? t('sectionPlayback') : ''));
                             } else {
                                 parts.push(t('sectionPending', { name: T.sections[keys[k]] }));
@@ -2174,8 +2245,42 @@
                         result.textContent = answer && answer.Ok
                             ? t('seerrOk')
                             : t(seerrTestMessages[(answer && answer.Error) || 'error'] || 'seerrError');
+                        seerrCheck = answer && answer.Ok ? 'ok' : 'failed';
+                        renderStatus();
                     }, function () {
                         result.textContent = t('seerrNotStarted');
+                    });
+                }
+
+                /* Vérifie la connexion à Seerr sans rien écrire, à l'ouverture et quand l'adresse ou la clé
+                   changent : la pastille ne dit « prêt » qu'après une réponse. Seule la dernière vérification compte. */
+                function checkSeerr() {
+                    var id = ++seerrCheckId;
+
+                    if (!seerrReady() || !field('EnableGlobalTop').checked || !field('EnableSeerrRequests').checked) {
+                        seerrCheck = '';
+                        return;
+                    }
+
+                    seerrCheck = 'checking';
+                    renderStatus();
+
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('MediaCarousel/Seerr/Test'),
+                        data: JSON.stringify({ Url: field('SeerrUrl').value, ApiKey: field('SeerrApiKey').value }),
+                        contentType: 'application/json',
+                        dataType: 'json'
+                    }).then(function (answer) {
+                        if (id === seerrCheckId) {
+                            seerrCheck = answer && answer.Ok ? 'ok' : 'failed';
+                            renderStatus();
+                        }
+                    }, function () {
+                        if (id === seerrCheckId) {
+                            seerrCheck = 'failed';
+                            renderStatus();
+                        }
                     });
                 }
 
@@ -2216,6 +2321,9 @@
                             wireSettings();
                             wireRowOrder();
                             field('seerrTestButton').addEventListener('click', testSeerr);
+                            ['SeerrUrl', 'SeerrApiKey', 'EnableSeerrRequests', 'EnableGlobalTop'].forEach(function (id) {
+                                field(id).addEventListener('change', checkSeerr);
+                            });
                             field('ManageNativeSections').addEventListener('change', renderRowOrder);
                             wirePicks();
                             wireShortcuts();
@@ -2245,6 +2353,7 @@
                         renderRowOrder();
                         refreshDuplicateAlert();
                         renderStatus();
+                        checkSeerr();
                         loadPicks();
                         buildNav();
                         setDirty(false);
@@ -2265,6 +2374,45 @@
                    case cochée puis ce bouton pressé, sans « Enregistrer », recalculait avec
                    l'ancien réglage, et le choix était perdu (constaté en prod le 2026-09-28). */
                 var changed = false;
+
+                /* Relit l'état tant qu'un recalcul tourne, puis s'arrête ; un recalcul peut ne pas avoir commencé
+                   au premier relevé, d'où un minimum. Rien ne reste derrière soi : quitter la page l'arrête. */
+                var watchTimer = null;
+                var watchId = 0;
+
+                function stopWatching() {
+                    watchId++;
+                    if (watchTimer !== null) {
+                        window.clearTimeout(watchTimer);
+                        watchTimer = null;
+                    }
+                }
+
+                function watchRun(minPolls) {
+                    stopWatching();
+                    var id = watchId;
+                    var polls = 0;
+
+                    function tick() {
+                        watchTimer = window.setTimeout(function () {
+                            watchTimer = null;
+                            loadStatus().then(function () {
+                                polls++;
+                                var running = !!(status && status.LastRun && status.LastRun.Running);
+
+                                if (id === watchId && document.body.contains(page) && polls < 200 && (running || polls < minPolls)) {
+                                    tick();
+                                }
+                            });
+                        }, 3000);
+                    }
+
+                    tick();
+                }
+
+                ['pagebeforehide', 'pagehide', 'viewbeforehide'].forEach(function (name) {
+                    page.addEventListener(name, stopWatching);
+                });
 
                 function save() {
                     Dashboard.showLoadingMsg();
@@ -2309,7 +2457,7 @@
                             say(t(changed ? 'saved' : 'savedSame'));
                             loadStatus();
                             if (changed) {
-                                window.setTimeout(loadStatus, 10000);
+                                watchRun(5);
                             }
                         }
                     });
@@ -2340,8 +2488,7 @@
                         }).then(function () {
                             say(t('refreshStarted'));
                             // Le recalcul est asynchrone : on relit l'état un peu plus tard.
-                            window.setTimeout(loadStatus, 5000);
-                            window.setTimeout(loadStatus, 20000);
+                            watchRun(3);
                         }, function (response) {
                             say(t(response && response.status === 409 ? 'refreshBusy' : 'refreshFailed'));
                         });

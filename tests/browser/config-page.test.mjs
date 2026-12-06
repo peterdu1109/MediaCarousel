@@ -98,7 +98,7 @@ const orphelins = await page.evaluate(() => {
 const loaded = await page.evaluate(() => {
   const q = (s) => document.querySelector(s);
   const mots = Array.from(document.querySelectorAll('#mediaCarouselConfigPage .fieldDescription, #mediaCarouselConfigPage .mcCfg-group-hint, #mediaCarouselConfigPage .mcCfg-intro'))
-    .filter(e => e.id !== 'seerrTestResult')
+    .filter(e => e.id !== 'seerrTestResult' && !e.hidden)
     .reduce((n, e) => n + e.textContent.trim().split(/\s+/).filter(Boolean).length, 0);
   return {
     version: q('#mcVersion').textContent,
@@ -354,7 +354,7 @@ await page.addInitScript(() => {
     StartedUtc: '2026-08-27T03:00:00Z',
     DurationSeconds: 8.1,
     Running: false,
-    Failures: [{ Section: 'Top mondial', Message: 'TMDB a répondu 401 : clé d’API invalide.' }]
+    Failures: [{ Section: 'Top mondial', Message: 'TMDB a répondu 401 : clé d’API invalide.', Code: 'key-refused', SectionKey: 'globalTop' }]
   };
 });
 await page.reload();
@@ -591,10 +591,14 @@ await seerrPage.evaluate(() => {
   document.querySelector('#EnableSeerrRequests').checked = true;
   document.querySelector('#EnableSeerrRequests').dispatchEvent(new Event('change'));
   document.querySelector('#SeerrAdvancedRequests').checked = true;
-  document.querySelector('#seerrTestButton').click();
 });
 await seerrPage.waitForTimeout(300);
-const essaisApresRetour = await seerrPage.evaluate(() => window.__essais.length) - essaisAvant;
+// La verification automatique (un essai) a eu lieu ; seul le clic compte ensuite.
+const essaisVerifies = await seerrPage.evaluate(() => window.__essais.length) - essaisAvant;
+const essaisAvantClic = await seerrPage.evaluate(() => window.__essais.length);
+await seerrPage.evaluate(() => { document.querySelector('#seerrTestButton').click(); });
+await seerrPage.waitForTimeout(300);
+const essaisApresRetour = await seerrPage.evaluate(() => window.__essais.length) - essaisAvantClic;
 
 await seerrPage.evaluate(() => {
   document.querySelector('#mediaCarouselConfigForm').dispatchEvent(new Event('submit', { cancelable: true }));
@@ -608,6 +612,16 @@ const seerrEnregistre = await seerrPage.evaluate(() => ({
   typeCle: document.querySelector('#SeerrApiKey').type
 }));
 await cocherSeerr('GlobalTopLibraryOnly', false);
+// La pastille ne dit « prete » qu'apres une reponse de Seerr : d'abord un echec, puis un succes.
+const changerSeerr = (ok) => seerrPage.evaluate((reponse) => {
+  window.__reponseEssai = { Ok: reponse, Error: 'unauthorized' };
+  document.querySelector('#SeerrUrl').dispatchEvent(new Event('change'));
+}, ok);
+await changerSeerr(false);
+await seerrPage.waitForTimeout(300);
+const chiffresSeerrRefuse = await chiffresSeerr();
+await changerSeerr(true);
+await seerrPage.waitForTimeout(300);
 const chiffresSeerrPret = await chiffresSeerr();
 await seerrPage.close();
 
@@ -779,6 +793,38 @@ const miseEnPage = await mise.evaluate(() => {
 });
 await mise.close();
 
+// Suivi du recalcul : il se poursuit tant que le serveur calcule, et s'arrete en quittant la page.
+await page.evaluate(() => {
+  window.__minuteurs = new Map();
+  let n = 1000;
+  window.setTimeout = (fn) => { window.__minuteurs.set(++n, fn); return n; };
+  window.clearTimeout = (id) => { window.__minuteurs.delete(id); };
+  window.__statusCalls = 0;
+  window.__lastRun = { StartedUtc: '2026-08-27T03:00:00Z', DurationSeconds: 1, Running: true, Failures: [] };
+  const gj = window.ApiClient.getJSON;
+  window.ApiClient.getJSON = (u) => { window.__statusCalls++; return gj(u); };
+  document.querySelector('#refreshNowButton').click();
+});
+await page.waitForTimeout(300);
+const pas = () => page.evaluate(async () => {
+  const [id, fn] = [...window.__minuteurs.entries()][0] || [];
+  if (!fn) { return { reste: false, relevés: window.__statusCalls }; }
+  window.__minuteurs.delete(id);
+  fn();
+  await new Promise(r => setTimeout ? r() : r());
+  return { reste: true, relevés: window.__statusCalls };
+});
+let suivi;
+for (let i = 0; i < 12; i++) { suivi = await pas(); await page.waitForTimeout(30); }
+const releves = await page.evaluate(() => ({ n: window.__statusCalls, attend: window.__minuteurs.size }));
+await page.evaluate(() => { window.__lastRun = { StartedUtc: '2026-08-27T03:00:00Z', DurationSeconds: 1, Running: false, Failures: [] }; });
+for (let i = 0; i < 4; i++) { await pas(); await page.waitForTimeout(30); }
+const apresFin = await page.evaluate(() => window.__minuteurs.size);
+await page.evaluate(() => { window.__lastRun = { StartedUtc: '2026-08-27T03:00:00Z', DurationSeconds: 1, Running: true, Failures: [] }; document.querySelector('#refreshNowButton').click(); });
+await page.waitForTimeout(300);
+const avantSortie = await page.evaluate(() => window.__minuteurs.size);
+await page.evaluate(() => document.querySelector('#mediaCarouselConfigPage').dispatchEvent(new Event('pagebeforehide')));
+const apresSortie = await page.evaluate(() => window.__minuteurs.size);
 await browser.close();
 
 let failed = 0;
@@ -852,8 +898,8 @@ check('LANGUE: la langue d affichage de Jellyfin prime sur le navigateur',
 check('ECHEC SILENCIEUX: le bandeau du calcul passe en alerte', failedRun.state === 'warn', failedRun);
 check('ECHEC SILENCIEUX: la section en echec est nommee',
   /Top mondial/.test(failedRun.value), failedRun.value);
-check('ECHEC SILENCIEUX: le message de l erreur est affiche',
-  /401/.test(failedRun.detail), failedRun.detail);
+check('ECHEC SILENCIEUX: l erreur est dite par un code traduit, pas par le message du serveur',
+  /clé refusée/.test(failedRun.detail) && !/TMDB/.test(failedRun.detail), failedRun.detail);
 check('CALCUL: la duree mesuree est affichee', /12 s/.test(loaded.run.detail), loaded.run);
 check('valeurs chargees', loaded.localSize === '10', loaded.localSize);
 check('listes rendues ligne par ligne', loaded.excluded === 'aaa\nbbb', loaded.excluded);
@@ -1025,6 +1071,8 @@ check('SEERR: l essai part en POST JSON avec les valeurs saisies',
 check('SEERR: un essai reussi le dit', /Connexion réussie/.test(essaiReussi.message), essaiReussi.message);
 check('SEERR: une cle refusee est nommee comme telle', /refuse cette clé/.test(essaiRefuse), essaiRefuse);
 check('SEERR: apres un retour sur la page, un clic ne fait qu un essai', essaisApresRetour === 1, essaisApresRetour);
+check('SEERR: l adresse et la cle saisies sont verifiees d elles-memes, une fois', essaisVerifies === 1, essaisVerifies);
+check('SEERR: la pastille n est pas « prete » quand Seerr refuse la cle', chiffresSeerrRefuse.seerr.state === 'warn', chiffresSeerrRefuse);
 check('SEERR: activation, adresse et cle sont enregistrees',
   seerrEnregistre.active === true && seerrEnregistre.adresse === 'http://seerr.local:5055'
     && seerrEnregistre.cle === 'cle-seerr-de-test', seerrEnregistre);
@@ -1047,6 +1095,9 @@ check('COMPTES: sans compte personnalise, pas de bouton de remise a zero', miseE
 const sourcePage = (await import('node:fs')).readFileSync(path.join(repo, 'Configuration', 'configPage.html'), 'utf8');
 const vouvoyes = sourcePage.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => /\b(vous|votre|vos|veuillez|n.avez|avez-vous)\b/i.test(l)).map(([n]) => n);
 check('LANGUE: la page de configuration tutoie partout', vouvoyes.length === 0, vouvoyes);
+check('RECALCUL: le suivi continue au-dela de 10 secondes tant que le serveur calcule', releves.n >= 12 && releves.attend === 1, releves);
+check('RECALCUL: il s arrete quand le serveur a fini', apresFin === 0, apresFin);
+check('RECALCUL: quitter la page arrete le suivi', avantSortie === 1 && apresSortie === 0, [avantSortie, apresSortie]);
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');
