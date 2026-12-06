@@ -635,7 +635,7 @@
             '.mc-seerr-toggle:checked{background:var(--mc-accent);box-shadow:none;}',
             '.mc-seerr-toggle:checked::before{transform:translateX(18px);}',
             '.mc-seerr-toggle:disabled{opacity:.4;cursor:not-allowed;}',
-            '.mc-seerr-toggle:focus{outline:2px solid rgba(59,130,246,.8);outline-offset:2px;}',
+            '.mc-seerr-toggle:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
             '.mc-seerr-toggle:focus:not(:focus-visible){outline:none;}',
             /* Sans le `min-width:0` de Jellyfin Enhanced : c'est lui qui laisse, sur un écran
                étroit, un mot long déborder sur la colonne des épisodes. */
@@ -647,7 +647,8 @@
             '.mc-seerr-season-state{box-sizing:border-box;min-width:110px;min-width:min(110px,22vw);',
             'padding:6px 12px;border-radius:20px;',
             'text-align:center;font-size:.75rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;',
-            'color:#818cf8;background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.3);}',
+            /* « Non demandé » : gris neutre, ni l'indigo de Jellyfin Enhanced ni l'accent, réservé à « Demandé ». */
+            'color:#94a3b8;background:rgba(148,163,184,.15);border:1px solid rgba(148,163,184,.3);}',
             '.mc-seerr-season-state[data-state="requested"],.mc-seerr-season-state[data-state="processing"]{',
             'color:var(--mc-on-accent);background:var(--mc-accent);border-color:transparent;}',
             '.mc-seerr-season-state[data-state="available"],.mc-seerr-season-state[data-state="partial"]{',
@@ -665,6 +666,8 @@
             '.mc-seerr-link:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
             '.mc-seerr-link:focus:not(:focus-visible){outline:none;}',
             '.mc-seerr-dialog .mc-seerr-note{margin:.6em 0;font-size:.9em;color:#94a3b8;}',
+            /* Panne : en rouge, comme le message d'erreur de la fenêtre. */
+            '.mc-seerr-dialog .mc-seerr-note.mc-seerr-note-error{color:#f87171;}',
             '.mc-seerr-advanced{margin-top:1em;padding-top:1em;border-top:1px solid rgba(148,163,184,.1);}',
             '.mc-seerr-advanced[hidden]{display:none;}',
             '.mc-seerr-advanced h3{margin:0 0 1em;font-size:1.17em;}',
@@ -679,8 +682,8 @@
             ' d=%22M3 6l5 5 5-5%22/%3E%3C/svg%3E");background-repeat:no-repeat;',
             'background-position:right 14px center;background-size:14px;}',
             '.mc-seerr-field select:hover{border-color:rgba(59,130,246,.4);background-color:#1e293b;}',
-            '.mc-seerr-field select:focus{outline:none;border-color:rgba(59,130,246,.8);',
-            'box-shadow:0 0 0 3px rgba(59,130,246,.1);}',
+            '.mc-seerr-field select:focus{outline:2px solid var(--mc-accent);outline-offset:2px;',
+            'border-color:var(--mc-accent);}',
             '.mc-seerr-field option{background:#1e293b;color:#e2e8f0;}',
             '.mc-seerr-dialog .mc-seerr-message{min-height:1.2em;margin:.8em 0 0;font-size:.9em;color:#f87171;}',
             '.mc-seerr-foot{flex:0 0 auto;display:flex;justify-content:flex-end;padding:20px 24px;',
@@ -692,6 +695,8 @@
             '.mc-seerr-foot .mc-seerr-send:hover:not([disabled]):not([aria-disabled="true"]),.mc-seerr-foot .mc-seerr-next:hover{box-shadow:inset 0 0 0 999px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.3);',
             'transform:translate3d(0,-1px,0);}',
             '.mc-seerr-foot .mc-seerr-send[disabled],.mc-seerr-foot .mc-seerr-send[aria-disabled="true"]{opacity:.6;cursor:not-allowed;}',
+            /* Désactivé pour de bon (Seerr hors ligne, rien à demander) : gris, non plus l'accent. */
+            '.mc-seerr-foot .mc-seerr-send[disabled]{background:#475569;color:#cbd5e1;box-shadow:none;}',
             /* Contraste forcé de Windows : couleurs système, contours visibles. */
             '@media (forced-colors:active){.mc-seerr-title{color:CanvasText;}',
             '.mc-seerr-toggle,.mc-seerr-season-state{border:1px solid CanvasText;forced-color-adjust:auto;}}',
@@ -2244,8 +2249,9 @@
 
                 var list = backdrop.querySelector('.mc-seerr-seasons');
                 list.removeAttribute('aria-busy');
-                list.innerHTML = '<p class="mc-seerr-note">' + (failure === 'offline'
+                list.innerHTML = '<p class="mc-seerr-note mc-seerr-note-error">' + (failure === 'offline'
                     ? t('state.offline') : t('seasons.failed')) + '</p>';
+                backdrop.querySelector('.mc-seerr-send').disabled = true;
             });
         });
     }
@@ -2289,7 +2295,7 @@
         });
 
         if (!seasons.length) {
-            html = '<p class="mc-seerr-note">' + t('seasons.failed') + '</p>';
+            html = '<p class="mc-seerr-note mc-seerr-note-error">' + t('seasons.failed') + '</p>';
         } else if (!requestable.length) {
             html += '<p class="mc-seerr-note">' + t('seasons.none') + '</p>';
         }

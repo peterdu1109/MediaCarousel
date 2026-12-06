@@ -1878,7 +1878,7 @@ const serveurSeerr = () => {
       if (url.includes('ClientOptions')) {
         return Promise.resolve({
           EnableHomeRows: true, ShowGlobalRow: true, GlobalRowTitle: 'Top 10 mondial', GlobalRowSize: 30,
-          RankNumberScale: 100, HighlightColor: '#775BF4', SeerrRequests: window.__seerr !== false,
+          RankNumberScale: 100, HighlightColor: window.__accentSeerr || '#775BF4', SeerrRequests: window.__seerr !== false,
           SeerrAdvanced: window.__avance === true
         });
       }
@@ -2237,7 +2237,9 @@ await saisonsIllisibles.waitForFunction(etatSeerr('66732', 'request'));
 await saisonsIllisibles.click('.mc-seerr[data-tmdb="66732"]');
 await saisonsIllisibles.waitForFunction(() => /Seerr hors ligne/.test(document.querySelector('.mc-seerr-seasons').textContent));
 const saisonsHorsLigne = await saisonsIllisibles.evaluate(() => ({
-  envoi: document.querySelector('.mc-seerr-send').disabled
+  envoi: document.querySelector('.mc-seerr-send').disabled,
+  couleurNote: getComputedStyle(document.querySelector('.mc-seerr-seasons .mc-seerr-note')).color,
+  fondEnvoi: getComputedStyle(document.querySelector('.mc-seerr-send')).backgroundColor
 }));
 await saisonsIllisibles.close();
 
@@ -3334,6 +3336,22 @@ const serieTroisBibs = await troisBibs.evaluate(() => {
 });
 await troisBibs.close();
 
+// Point 32 : sous un accent rouge, plus de bleu ni d'indigo dans la fenetre des saisons.
+const accentSaisons = await pageSeerr({ __accentSeerr: '#EF4444' });
+await accentSaisons.waitForFunction(etatSeerr('66732', 'request'));
+await accentSaisons.click('.mc-seerr[data-tmdb="66732"]');
+await accentSaisons.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
+await accentSaisons.keyboard.press('Tab');
+await accentSaisons.keyboard.press('Shift+Tab');
+const accentMesure = await accentSaisons.evaluate(() => {
+  const a = document.activeElement;
+  const g = getComputedStyle(a);
+  const pastille = document.querySelector('.mc-seerr-season-state[data-state="not-requested"]');
+  const gp = getComputedStyle(pastille);
+  return { actif: a.className, contour: g.outlineColor, largeur: g.outlineWidth, pastille: gp.color, fondPastille: gp.backgroundColor };
+});
+await accentSaisons.close();
+
 await browser.close();
 
 let failed = 0;
@@ -4091,6 +4109,11 @@ check('LOT B 37: une panne du plugin n est pas gardee (redemandee a la reconstru
   panneAvant === 1 && panneApres === 2, { panneAvant, panneApres });
 check('LOT B 36: la serie du dernier episode vu se lit en une requete Ids=, sans ParentId, malgre 3 bibliotheques',
   serieTroisBibs.appels === 1 && serieTroisBibs.parent === 0 && /Serie <Test>/.test(serieTroisBibs.titre || ''), serieTroisBibs);
+check('LOT B 33: panne des saisons : texte en rouge, bouton Demander grise',
+  saisonsHorsLigne.couleurNote === 'rgb(248, 113, 113)' && saisonsHorsLigne.fondEnvoi === 'rgb(71, 85, 105)', saisonsHorsLigne);
+check('LOT B 32: anneau de focus de la fenetre a l accent du compte (rouge), pastille Non demande grise',
+  /mc-seerr-toggle/.test(accentMesure.actif) && accentMesure.contour === 'rgb(239, 68, 68)' && accentMesure.largeur === '2px'
+    && accentMesure.pastille === 'rgb(148, 163, 184)', accentMesure);
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');
