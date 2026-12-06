@@ -705,6 +705,17 @@
             '.mc-seerr-foot .mc-seerr-cancel:hover{background:rgba(71,85,105,1);}',
             '.mc-seerr-foot button:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
             '.mc-seerr-foot button:focus:not(:focus-visible){outline:none;}',
+            /* Téléphone : trois colonnes (interrupteur, nom et année avec les épisodes dessous,
+               pastille), fenêtre presque pleine largeur. Sans cela le nom d'une saison était
+               écrasé entre le nombre d'épisodes et la pastille. */
+            '@media (max-width:480px){.mc-seerr-dialog{width:96%;}',
+            '.mc-seerr-season{grid-template-columns:40px 1fr auto;grid-column-gap:10px;padding:12px;}',
+            '.mc-seerr-season .mc-seerr-toggle{grid-row:1 / 3;grid-column:1;}',
+            '.mc-seerr-season-info{grid-column:2;grid-row:1;}',
+            '.mc-seerr-season-episodes{grid-column:2;grid-row:2;min-width:0;text-align:left;}',
+            '.mc-seerr-season-state{grid-column:3;grid-row:1 / 3;min-width:0;}',
+            '.mc-seerr-season.mc-seerr-all-row{grid-template-columns:40px 1fr;}',
+            '.mc-seerr-all-row .mc-seerr-all-label{grid-column:2;}}',
             '.mc-toast{position:fixed;left:50%;bottom:2em;z-index:10001;max-width:90vw;box-sizing:border-box;',
             'padding:.7em 1.1em;border-radius:8px;background:#1c1c1f;color:#fff;',
             'box-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;',
@@ -830,6 +841,13 @@
             '.mc-prefs-foot .mc-prefs-save{background:var(--mc-accent);color:var(--mc-on-accent);',
             'border-color:transparent;box-shadow:0 4px 12px rgba(0,0,0,.3);}',
             '.mc-prefs-foot .mc-prefs-save:hover{box-shadow:inset 0 0 0 999px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.3);}',
+            /* Téléphone : les noms des rangées passent sur plusieurs lignes au lieu d'être tronqués,
+               les boutons du pied ne s'imposent plus 100 px chacun, l'en-tête se resserre. */
+            '@media (max-width:480px){.mc-prefs li label span{white-space:normal;}',
+            '.mc-prefs-foot{padding:10px 12px;}',
+            '.mc-prefs-foot button{min-width:0;margin-left:8px;padding:12px;}',
+            '.mc-prefs-head{padding:14px 16px;}',
+            '.mc-prefs h2{font-size:1.4rem;}}',
             '.mc-prefs button:focus,.mc-prefs input:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
             /* À la télécommande, le réglage sélectionné doit se voir de loin : cadre blanc épais
                (règle plus bas) et carte du réglage éclairée. Mesuré sur une TV Samsung : le trait

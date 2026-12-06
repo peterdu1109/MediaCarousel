@@ -3352,6 +3352,46 @@ const accentMesure = await accentSaisons.evaluate(() => {
 });
 await accentSaisons.close();
 
+// Points 30 et 31 : telephone (360 px), fenetre des saisons en trois colonnes et panneau « Mes rangees » sans troncature.
+const saisonsTel = await pageSeerr();
+await saisonsTel.setViewportSize({ width: 360, height: 800 });
+await saisonsTel.waitForFunction(etatSeerr('66732', 'request'));
+await saisonsTel.evaluate(() => document.querySelector('.mc-seerr[data-tmdb="66732"]').click());
+await saisonsTel.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
+const saisonsTelMesure = await saisonsTel.evaluate(() => {
+  const r = (e) => e.getBoundingClientRect();
+  const ligne = document.querySelector('.mc-seerr-season:not(.mc-seerr-all-row)');
+  const info = r(ligne.querySelector('.mc-seerr-season-info'));
+  const ep = r(ligne.querySelector('.mc-seerr-season-episodes'));
+  const etat = r(ligne.querySelector('.mc-seerr-season-state'));
+  return {
+    fenetre: Math.round(r(document.querySelector('.mc-seerr-dialog')).width / window.innerWidth * 100),
+    episodesSous: ep.top >= info.bottom - 1 && Math.abs(ep.left - info.left) < 2,
+    pastilleADroite: etat.left >= info.right - 1,
+    debordement: r(document.querySelector('.mc-seerr-dialog')).right > window.innerWidth || document.querySelector('.mc-seerr-seasons').scrollWidth > document.querySelector('.mc-seerr-seasons').clientWidth
+  };
+});
+await saisonsTel.close();
+
+const prefsTel = await pageAudit();
+await prefsTel.setViewportSize({ width: 360, height: 800 });
+await prefsTel.waitForSelector('.mc-prefs-open');
+await prefsTel.evaluate(() => document.querySelector('.mc-prefs-open').click());
+await prefsTel.waitForSelector('.mc-prefs-foot');
+const prefsTelMesure = await prefsTel.evaluate(() => {
+  const r = (e) => e.getBoundingClientRect();
+  const panneau = r(document.querySelector('.mc-prefs'));
+  const boutons = Array.from(document.querySelectorAll('.mc-prefs-foot button')).map(r);
+  return {
+    tronques: Array.from(document.querySelectorAll('.mc-prefs li label span'))
+      .filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
+    boutonsDansLePanneau: boutons.every(b => b.left >= panneau.left - 1 && b.right <= panneau.right + 1),
+    lignesPied: new Set(boutons.map(b => Math.round(b.top))).size,
+    titre: parseFloat(getComputedStyle(document.querySelector('.mc-prefs h2')).fontSize)
+  };
+});
+await prefsTel.close();
+
 await browser.close();
 
 let failed = 0;
@@ -3644,8 +3684,10 @@ check('CLAIR: sur page claire, seule la teinte change — la geometrie tient',
 
 check('CSS: la feuille produit bien des regles', styling.ruleCount > 25, styling.ruleCount);
 check('CSS: accolades equilibrees', styling.bracesBalanced === true, styling.bracesBalanced);
-check('CSS: seuls les points de rupture de comportement subsistent (survol, mouvement reduit, contraste, contraste force ; plus aucun de taille)',
-  styling.mediaCount === 4, styling.mediaCount);
+// Deux regles de taille reviennent, volontairement (LOT B 30 et 31) : la fenetre des saisons et le
+// panneau « Mes rangees » sur telephone (max-width:480px), que min() ne suffit pas a mettre en page.
+check('CSS: points de rupture de comportement (survol, mouvement reduit, contraste, contraste force) et deux de taille pour le telephone (480 px)',
+  styling.mediaCount === 6, styling.mediaCount);
 
 // Jellyfin RETRECIT ses cartes a certains paliers pour en montrer davantage :
 // une echelle strictement croissante n'a plus de sens. Ce qui doit tenir, a chaque
@@ -4114,6 +4156,10 @@ check('LOT B 33: panne des saisons : texte en rouge, bouton Demander grise',
 check('LOT B 32: anneau de focus de la fenetre a l accent du compte (rouge), pastille Non demande grise',
   /mc-seerr-toggle/.test(accentMesure.actif) && accentMesure.contour === 'rgb(239, 68, 68)' && accentMesure.largeur === '2px'
     && accentMesure.pastille === 'rgb(148, 163, 184)', accentMesure);
+check('LOT B 30: telephone, saisons : fenetre a 96 %, episodes sous le nom, pastille a droite, rien ne deborde',
+  saisonsTelMesure.fenetre >= 95 && saisonsTelMesure.episodesSous && saisonsTelMesure.pastilleADroite && !saisonsTelMesure.debordement, saisonsTelMesure);
+check('LOT B 31: telephone, Mes rangees : aucun nom tronque, boutons dans le panneau, titre reduit',
+  prefsTelMesure.tronques.length === 0 && prefsTelMesure.boutonsDansLePanneau && prefsTelMesure.titre <= 23, prefsTelMesure);
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');
