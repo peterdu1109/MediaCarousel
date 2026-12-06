@@ -1742,12 +1742,15 @@ const boucle = await pageAudit({ horloge: true, avant: enPanne });
 await secouer(boucle, 30);
 const enBoucle = await boucle.evaluate(() => ({
   appels: window.__appels.filter(a => a === 'A MediaCarousel/Top/Local').length,
-  rangees: document.querySelectorAll('.mc-row').length
+  rangees: document.querySelectorAll('.mc-row:not(.mc-prefs-only)').length,
+  // Les listes en panne, le compte garde un acces au panneau (LOT A, point 2).
+  entrees: document.querySelectorAll('.mc-prefs-only .mc-prefs-open').length
 }));
 // Nouvel affichage : l'essai part aussitot, quel que soit le delai en cours.
 await boucle.evaluate(() => { window.__panne = false; window.dispatchEvent(new HashChangeEvent('hashchange')); });
 await boucle.clock.runFor(1000);
 enBoucle.apresNavigation = await boucle.evaluate(() => document.querySelectorAll('.mc-ranked').length);
+enBoucle.entreesApres = await boucle.evaluate(() => document.querySelectorAll('.mc-prefs-only').length);
 await boucle.close();
 
 // Le meme affichage, sans navigation, se remet seul une fois le serveur retabli.
@@ -1930,6 +1933,7 @@ const serveurSeerr = () => {
       if (route === 'MediaCarousel/Seerr/Request') {
         return new Promise((resolve, reject) => setTimeout(() => {
           if (window.__refus === 404) { reject({ status: 404 }); return; }
+          if (window.__refus === 403) { reject({ status: 403 }); return; }
           if (window.__refus === 'hors-ligne') {
             reject({ status: 502, json: () => Promise.resolve({ Error: 'offline' }) });
             return;
@@ -3007,6 +3011,233 @@ const longFin = await tvLong.evaluate(() => {
 const longBoutRepris = await touche(tvLong, 40, 'ArrowDown');
 await tvLong.close();
 
+// ---------------------------------------------------------------------------------------
+// LOT A (2026-12-06) — rangees et fenetre de demande a la telecommande, refus expliques.
+const toucheRep = (vue, code, cle, repetee) => vue.evaluate(([c, k, r]) => {
+  const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, repeat: r });
+  Object.defineProperty(e, 'keyCode', { get: () => c });
+  (document.activeElement || document.body).dispatchEvent(e);
+  return e.defaultPrevented;
+}, [code, cle, repetee]);
+const ouvrirFicheTv = (vue) => vue.evaluate(() => {
+  const carte = document.querySelector('.mc-seerr[data-tmdb="66732"]').closest('.card');
+  carte.focus();
+  const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+  Object.defineProperty(e, 'keyCode', { get: () => 13 });
+  carte.dispatchEvent(e);
+  return document.activeElement.className;
+});
+async function pageTvSeerr(avant, etat) {
+  const vue = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  vue.on('pageerror', e => errors.push('pageerror(lot A tv): ' + e.message));
+  await enTv(vue);
+  if (avant) { await vue.addInitScript(avant); }
+  await vue.goto('file://' + path.join(here, 'home.html'));
+  await vue.evaluate(() => document.documentElement.classList.add('layout-tv'));
+  await vue.evaluate(serveurSeerr);
+  await vue.evaluate(script);
+  await vue.waitForFunction(etatSeerr('66732', etat || 'request'));
+  return vue;
+}
+
+// Point 1 : la tuile « Personnaliser » survit au remplissage de la premiere rangee, genre plein ou vide.
+const ordreGenres = () => { window.__allowPrefs = true; window.__rowOrder = 'genres,local,alltime,global,returning,neverplayed,because,studios'; };
+async function pageTvGenres(seulementVide) {
+  const vue = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  vue.on('pageerror', e => errors.push('pageerror(lot A genres): ' + e.message));
+  await enTv(vue);
+  await vue.addInitScript(ordreGenres);
+  await vue.goto('file://' + path.join(here, 'home.html'));
+  await vue.evaluate(() => document.documentElement.classList.add('layout-tv'));
+  await vue.evaluate(stub);
+  if (seulementVide) {
+    await vue.evaluate(() => {
+      const lire = window.ApiClient.getJSON;
+      window.ApiClient.getJSON = (u) => u.includes('MediaCarousel/Genres')
+        ? Promise.resolve({ Items: [{ Id: 'g3', Name: 'Vide', ItemCount: 6 }] }) : lire(u);
+    });
+  }
+  await vue.evaluate(script);
+  // Sans le correctif, la tuile disparait au remplissage : on ne l'attend pas, le controle la reclame.
+  await vue.waitForSelector('.mc-row .mc-strip', { state: 'attached' });
+  await vue.evaluate(() => { const t = document.querySelector('.mc-prefs-tile'); if (t) { t.focus(); } });
+  return vue;
+}
+const etatTuile = (vue) => vue.evaluate(() => {
+  const rangee = document.querySelector('.mc-row');
+  const bande = rangee.querySelector('.mc-strip');
+  const tuile = bande.querySelector('.mc-prefs-tile');
+  return {
+    titre: rangee.querySelector('h2').textContent,
+    cartes: bande.querySelectorAll('.card').length,
+    tuiles: bande.querySelectorAll('.mc-prefs-tile').length,
+    auBout: !!tuile && bande.lastElementChild === tuile,
+    focus: !!tuile && document.activeElement === tuile,
+    vide: !!rangee.querySelector('.mc-empty')
+  };
+});
+const tuileGenrePlein = await pageTvGenres(false);
+await tuileGenrePlein.waitForFunction(() => document.querySelector('.mc-row .mc-strip .card:not(.mc-skeleton)'), { timeout: 5000 });
+const tuileApresPlein = await etatTuile(tuileGenrePlein);
+await tuileGenrePlein.close();
+const tuileGenreVide = await pageTvGenres(true);
+await tuileGenreVide.waitForSelector('.mc-row .mc-empty', { timeout: 5000 });
+const tuileApresVide = await etatTuile(tuileGenreVide);
+await tuileGenreVide.keyboard.press('Enter');
+const tuileVideOuvre = await tuileGenreVide.waitForSelector('.mc-prefs', { timeout: 1500 }).then(() => true, () => false);
+await tuileGenreVide.close();
+
+// Points 3, 4, 5 et 7 : la fenetre de demande d'une serie, a la telecommande.
+const lotA = await pageTvSeerr();
+const lotAFiche = await ouvrirFicheTv(lotA);
+await lotA.waitForSelector('.mc-seerr-next');
+const lotAOuverture = await lotA.evaluate(() => {
+  document.querySelector('.mc-seerr-next').click();
+  return document.activeElement.className;
+});
+await lotA.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
+await lotA.waitForTimeout(300);
+const lotAApres = await lotA.evaluate(() => document.activeElement.className);
+const lotAVerrouillees = await lotA.evaluate(() => {
+  const lignes = Array.from(document.querySelectorAll('.mc-seerr-season-locked'));
+  const avant = document.querySelectorAll('.mc-seerr-pick:checked').length;
+  const atteintes = lignes.filter((l) => { l.focus(); return document.activeElement === l; }).length;
+  return { lignes: lignes.length, atteintes, focusables: lignes.every(l => l.classList.contains('focusable')), avant };
+});
+await lotA.evaluate(() => document.querySelector('.mc-seerr-season-locked').focus());
+await toucheRep(lotA, 13, 'Enter', false);
+const lotAVerrouOk = await lotA.evaluate(() => document.querySelectorAll('.mc-seerr-pick:checked').length);
+await lotA.focus('.mc-seerr-pick[value="3"]');
+await toucheRep(lotA, 13, 'Enter', true);
+const lotARepete1 = await lotA.evaluate(() => document.querySelector('.mc-seerr-pick[value="3"]').checked);
+await toucheRep(lotA, 13, 'Enter', false);
+const lotACoche = await lotA.evaluate(() => document.querySelector('.mc-seerr-pick[value="3"]').checked);
+await toucheRep(lotA, 13, 'Enter', true);
+const lotARepete2 = await lotA.evaluate(() => document.querySelector('.mc-seerr-pick[value="3"]').checked);
+const lotAEnvoi = await lotA.evaluate(() => {
+  const envoyer = document.querySelector('.mc-seerr-send');
+  envoyer.focus();
+  envoyer.click();
+  envoyer.click();
+  return { desactive: envoyer.disabled, aria: envoyer.getAttribute('aria-disabled'), focus: document.activeElement === envoyer,
+    texte: envoyer.textContent };
+});
+await lotA.waitForFunction(() => !document.querySelector('.mc-seerr-backdrop'), { timeout: 3000 });
+const lotADemandes = await lotA.evaluate(() => window.__appels.filter(a => a.route === 'MediaCarousel/Seerr/Request').length);
+await lotA.close();
+
+// Point 7, l'utilisateur a bouge pendant le chargement : le focus ne lui est pas repris.
+const lotB = await pageTvSeerr();
+await ouvrirFicheTv(lotB);
+await lotB.waitForSelector('.mc-seerr-next');
+await lotB.evaluate(() => {
+  document.querySelector('.mc-seerr-next').click();
+  const b = document.createElement('button');
+  b.className = 'mc-essai-focus';
+  b.textContent = 'essai';
+  document.querySelector('.mc-seerr-body').appendChild(b);
+  b.focus();
+});
+await lotB.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
+await lotB.waitForTimeout(400);
+const lotBFocus = await lotB.evaluate(() => document.activeElement.className);
+await lotB.close();
+
+// Point 6 : sans Seerr, un titre absent reste atteignable a la telecommande, et OK ne casse rien.
+const lotASansSeerr = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+lotASansSeerr.on('pageerror', e => errors.push('pageerror(lot A sans seerr): ' + e.message));
+await enTv(lotASansSeerr);
+await lotASansSeerr.addInitScript(() => { window.__seerr = false; });
+await lotASansSeerr.goto('file://' + path.join(here, 'home.html'));
+await lotASansSeerr.evaluate(() => document.documentElement.classList.add('layout-tv'));
+await lotASansSeerr.evaluate(serveurSeerr);
+await lotASansSeerr.evaluate(script);
+await lotASansSeerr.waitForSelector('.mc-ranked.mc-unavailable');
+const lotASansSeerrCarte = await lotASansSeerr.evaluate(() => {
+  const carte = document.querySelector('.mc-ranked.mc-unavailable');
+  carte.focus();
+  return { focus: document.activeElement === carte, tabindex: carte.getAttribute('tabindex'),
+    focusable: carte.classList.contains('focusable'), bouton: document.querySelectorAll('.mc-seerr').length };
+});
+await toucheRep(lotASansSeerr, 13, 'Enter', false);
+const lotASansSeerrOk = await lotASansSeerr.evaluate(() => document.querySelectorAll('.mc-seerr-backdrop').length);
+await lotASansSeerr.close();
+
+// Point 8 : la reponse d'une demande ne ferme pas la fenetre d'un autre titre.
+const autreFenetre = await pageSeerr();
+await autreFenetre.waitForFunction(etatSeerr('66732', 'request'));
+await autreFenetre.click('.mc-seerr[data-tmdb="66732"]');
+await autreFenetre.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
+await autreFenetre.evaluate(() => {
+  document.querySelector('.mc-seerr-pick[value="3"]').click();
+  document.querySelector('.mc-seerr-send').click();
+  document.querySelector('.mc-info[data-tmdb="157336"]').click();
+});
+await autreFenetre.waitForTimeout(600);
+const autreFenetreEtat = await autreFenetre.evaluate(() => ({
+  fenetres: document.querySelectorAll('.mc-seerr-backdrop').length,
+  titre: (document.querySelector('.mc-seerr-title') || {}).textContent
+}));
+await autreFenetre.close();
+
+// Point 19 : un refus 403 est explique sur la carte (film) et dans la fenetre (serie), en message temporaire aussi.
+const refusFilm = await pageSeerr({ __refus: 403 });
+await refusFilm.waitForFunction(etatSeerr('27205', 'request'));
+await refusFilm.click('.mc-seerr[data-tmdb="27205"]');
+await refusFilm.waitForFunction(etatSeerr('27205', 'forbidden'));
+await refusFilm.waitForTimeout(150);
+const refusFilmEtat = await refusFilm.evaluate(() => ({
+  libelle: document.querySelector('.mc-seerr[data-tmdb="27205"]').textContent,
+  toast: (document.querySelector('.mc-toast') || {}).textContent,
+  visible: !!document.querySelector('.mc-toast.mc-toast-visible')
+}));
+await refusFilm.close();
+const refusSerie = await pageSeerr({ __refus: 403 });
+await refusSerie.waitForFunction(etatSeerr('66732', 'request'));
+await refusSerie.click('.mc-seerr[data-tmdb="66732"]');
+await refusSerie.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
+await refusSerie.click('.mc-seerr-all');
+await refusSerie.click('.mc-seerr-send');
+await refusSerie.waitForFunction(() => document.querySelector('.mc-seerr-message').textContent !== '');
+await refusSerie.waitForTimeout(150);
+const refusSerieEtat = await refusSerie.evaluate(() => ({
+  message: document.querySelector('.mc-seerr-message').textContent,
+  toast: (document.querySelector('.mc-toast') || {}).textContent,
+  visible: !!document.querySelector('.mc-toast.mc-toast-visible'),
+  ouverte: document.querySelectorAll('.mc-seerr-backdrop').length === 1
+}));
+await refusSerie.close();
+
+// Point 9 : l'enregistrement et la reinitialisation du panneau qui echouent le disent, au-dessus du panneau.
+const prefsEchec = await pageAudit();
+await prefsEchec.waitForSelector('.mc-prefs-open');
+await prefsEchec.evaluate(() => {
+  const ajax = window.ApiClient.ajax;
+  window.ApiClient.ajax = (r) => (r.type === 'POST' || r.type === 'DELETE') ? Promise.reject({ status: 500 }) : ajax(r);
+});
+await prefsEchec.click('.mc-prefs-open');
+await prefsEchec.click('.mc-prefs-save');
+await prefsEchec.waitForSelector('.mc-toast.mc-toast-visible', { timeout: 3000 }).catch(() => {});
+await prefsEchec.waitForTimeout(300);
+const toastMesure = () => prefsEchec.evaluate(() => {
+  const t = document.querySelector('.mc-toast');
+  const fond = document.querySelector('.mc-prefs-backdrop');
+  return {
+    texte: t && t.textContent, visible: !!t && t.classList.contains('mc-toast-visible'),
+    opacite: t && getComputedStyle(t).opacity,
+    audessus: !!t && !!fond && parseInt(getComputedStyle(t).zIndex, 10) > parseInt(getComputedStyle(fond).zIndex, 10),
+    panneau: !!fond
+  };
+});
+const prefsEchecSave = await toastMesure();
+await prefsEchec.waitForFunction(() => !document.querySelector('.mc-toast.mc-toast-visible'), { timeout: 6000 });
+await prefsEchec.click('.mc-prefs-reset');
+await prefsEchec.waitForSelector('.mc-toast.mc-toast-visible', { timeout: 3000 }).catch(() => {});
+await prefsEchec.waitForTimeout(300);
+const prefsEchecReset = await toastMesure();
+await prefsEchec.close();
+
+
 await browser.close();
 
 let failed = 0;
@@ -3375,6 +3606,8 @@ check('CUL-DE-SAC: tout masquer laisse un acces au panneau',
   toutMasque.rangees === 0 && toutMasque.boutons === 1, toutMasque);
 check('CUL-DE-SAC: et par lui, les rangees reviennent', rangeesRevenues === 3, rangeesRevenues);
 check('BOUCLE: le banc est bien en panne — aucune rangee posee', enBoucle.rangees === 0, enBoucle);
+check('BOUCLE: en panne, une entree de secours donne acces au panneau, une seule, et cede la place aux rangees revenues',
+  enBoucle.entrees === 1 && enBoucle.entreesApres === 0, enBoucle);
 check('BOUCLE: un serveur en echec n est plus relance a chaque mutation (30 en 12 s)',
   enBoucle.appels <= 4, enBoucle);
 check('BOUCLE: le meme affichage reessaie quand meme, de plus en plus espace', enBoucle.appels >= 2, enBoucle);
@@ -3501,7 +3734,8 @@ check('SAISONS: sans demandes partielles, les cases montrent ce qui partira, san
     && serieEntiere.envoyer === 'Demander', serieEntiere);
 check('SAISONS: et la serie part en entier, specials exceptes', serieEntiere.envoye === '3,4', serieEntiere.envoye);
 check('SAISONS: un refus s affiche dans la fenetre, qui reste ouverte',
-  refusDansFenetre.message === 'Utilisateur non trouvé' && refusDansFenetre.ouverte && refusDansFenetre.rendue, refusDansFenetre);
+  /^Utilisateur non trouvé /.test(refusDansFenetre.message) && /importer/.test(refusDansFenetre.message)
+    && refusDansFenetre.ouverte && refusDansFenetre.rendue, refusDansFenetre);
 check('SAISONS: Seerr injoignable a l ouverture, la fenetre le dit et ne propose rien',
   saisonsHorsLigne.envoi === true, saisonsHorsLigne);
 
@@ -3717,6 +3951,38 @@ check('TV LISTE: choisir une option change le serveur, ferme la liste et met a j
   listeChoix.valeur === '1' && listeChoix.texte === 'Radarr 4K' && listeChoix.fermee && listeChoix.profil === 'Ultra-HD' && listeChoix.profils === 2, listeChoix);
 check('TV LISTE: Retour (historique) ferme la liste sans fermer la fenetre', retourListe.fenetre && !retourListe.liste, retourListe);
 check('TV LISTE: Retour (touche 10009) ferme la liste, puis la fenetre au suivant', touchesListe.fenetre && !touchesListe.liste && fermeApres, { touchesListe, fermeApres });
+
+check('LOT A 1: TV, genre en tete plein : la tuile Personnaliser reste au bout de la bande, avec son focus, apres le remplissage',
+  tuileApresPlein.cartes >= 6 && tuileApresPlein.tuiles === 1 && tuileApresPlein.auBout && tuileApresPlein.focus, tuileApresPlein);
+check('LOT A 1: TV, genre en tete vide : la tuile reste (seul acces au panneau) et ouvre le panneau',
+  tuileApresVide.vide && tuileApresVide.tuiles === 1 && tuileApresVide.focus && tuileVideOuvre, { tuileApresVide, tuileVideOuvre });
+check('LOT A 3: l envoi garde la selection (aria-disabled, pas disabled) et un double OK n envoie qu une demande',
+  !lotAEnvoi.desactive && lotAEnvoi.aria === 'true' && lotAEnvoi.focus && lotADemandes === 1, { lotAEnvoi, lotADemandes });
+check('LOT A 4: OK maintenu (touche repetee) ne coche ni ne decoche ; l appui initial agit',
+  lotARepete1 === false && lotACoche === true && lotARepete2 === true, { lotARepete1, lotACoche, lotARepete2 });
+check('LOT A 5: TV, les saisons verrouillees se parcourent (focalisables) sans rien declencher',
+  lotAVerrouillees.lignes === 2 && lotAVerrouillees.atteintes === 2 && lotAVerrouillees.focusables
+    && lotAVerrouOk === lotAVerrouillees.avant, { lotAVerrouillees, lotAVerrouOk });
+check('LOT A 6: sans Seerr, un titre absent est focalisable a la telecommande et OK ne casse rien',
+  lotASansSeerrCarte.focus && lotASansSeerrCarte.focusable && lotASansSeerrCarte.tabindex === '0' && lotASansSeerrCarte.bouton === 0
+    && lotASansSeerrOk === 0, { lotASansSeerrCarte, lotASansSeerrOk });
+check('LOT A 7: TV, des l ouverture le focus est sur Annuler/Fermer (fiche, puis demande) ; les saisons arrivees, il passe au premier reglage',
+  lotAFiche === 'mc-seerr-cancel' && lotAOuverture === 'mc-seerr-cancel' && /mc-seerr-toggle/.test(lotAApres),
+  { lotAFiche, lotAOuverture, lotAApres });
+check('LOT A 7: TV, si l utilisateur a bouge pendant le chargement, le focus ne lui est pas repris', lotBFocus === 'mc-essai-focus', lotBFocus);
+check('LOT A 8: la reponse d une demande ne ferme pas la fenetre d un autre titre',
+  autreFenetreEtat.fenetres === 1 && autreFenetreEtat.titre === 'Interstellar', autreFenetreEtat);
+check('LOT A 19: refus 403 sur un film : libelle « droits ou quota » sur la carte et explication en message temporaire',
+  /droits ou quota/i.test(refusFilmEtat.libelle) && /quota est atteint/.test(refusFilmEtat.toast || '') && refusFilmEtat.visible, refusFilmEtat);
+check('LOT A 19: refus 403 sur une serie : explication visible dans la fenetre (qui reste ouverte) et en message temporaire',
+  /droits ou quota/i.test(refusSerieEtat.message) && /quota est atteint/.test(refusSerieEtat.message)
+    && /quota est atteint/.test(refusSerieEtat.toast || '') && refusSerieEtat.visible && refusSerieEtat.ouverte, refusSerieEtat);
+check('LOT A 9: Enregistrer en echec : message visible, au-dessus du panneau qui reste ouvert',
+  /Enregistrement impossible/.test(prefsEchecSave.texte || '') && prefsEchecSave.visible && prefsEchecSave.opacite === '1'
+    && prefsEchecSave.audessus && prefsEchecSave.panneau, prefsEchecSave);
+check('LOT A 9: Reinitialiser en echec : message visible, au-dessus du panneau qui reste ouvert',
+  /Réinitialisation impossible/.test(prefsEchecReset.texte || '') && prefsEchecReset.visible && prefsEchecReset.opacite === '1'
+    && prefsEchecReset.audessus && prefsEchecReset.panneau, prefsEchecReset);
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');

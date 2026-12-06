@@ -680,9 +680,9 @@
             'font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;transition:transform .2s ease;}',
             '.mc-seerr-foot .mc-seerr-send,.mc-seerr-foot .mc-seerr-next{background:var(--mc-accent);color:var(--mc-on-accent);',
             'box-shadow:0 4px 12px rgba(0,0,0,.3);}',
-            '.mc-seerr-foot .mc-seerr-send:hover:not([disabled]),.mc-seerr-foot .mc-seerr-next:hover{box-shadow:inset 0 0 0 999px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.3);',
+            '.mc-seerr-foot .mc-seerr-send:hover:not([disabled]):not([aria-disabled="true"]),.mc-seerr-foot .mc-seerr-next:hover{box-shadow:inset 0 0 0 999px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.3);',
             'transform:translate3d(0,-1px,0);}',
-            '.mc-seerr-foot .mc-seerr-send[disabled]{opacity:.6;cursor:not-allowed;}',
+            '.mc-seerr-foot .mc-seerr-send[disabled],.mc-seerr-foot .mc-seerr-send[aria-disabled="true"]{opacity:.6;cursor:not-allowed;}',
             /* Contraste forcé de Windows : couleurs système, contours visibles. */
             '@media (forced-colors:active){.mc-seerr-title{color:CanvasText;}',
             '.mc-seerr-toggle,.mc-seerr-season-state{border:1px solid CanvasText;forced-color-adjust:auto;}}',
@@ -832,6 +832,7 @@
             '.layout-tv .mc-seerr-season-year,.layout-tv .mc-seerr-season-episodes,',
             '.layout-tv .mc-seerr-season-state,.layout-tv .mc-seerr-link,.layout-tv .mc-seerr-foot button{font-size:1rem;}',
             '.layout-tv .mc-seerr-season.mc-seerr-season-locked{opacity:.8;}',
+            '.layout-tv .mc-seerr-season.mc-seerr-season-locked:focus{outline:3px solid #fff;outline-offset:2px;}',
             '.layout-tv .mc-seerr-subtitle{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;',
             '-webkit-box-orient:vertical;}',
             /* Liste à nous à la télécommande : la liste d'Android est blanche et ne se colore pas. */
@@ -1166,7 +1167,9 @@
                 + (inLibrary ? '' : t('rank.absentSuffix')),
             cardClass: 'mc-ranked' + (inLibrary ? '' : ' mc-unavailable'),
             overlay: inLibrary ? '' : seerrButton(entry),
-            tvAction: !inLibrary && !!seerrButton(entry),
+            // Sans bouton Seerr, un titre absent reste atteignable : OK n'y fait rien (voir wireCardLinks()),
+            // mais la liste ne saute plus la carte.
+            tvAction: !inLibrary,
             beside: rankBadge(entry.Rank),
             besideFactor: rankCardFactor(entry.Rank, rankScale)
         });
@@ -1308,7 +1311,7 @@
             'state.error': 'Erreur',
             'state.user-not-found': 'Utilisateur non trouvé',
             'state.user-not-found.hint': 'Ce compte n\'existe pas dans Seerr : l\'administrateur doit l\'importer depuis Jellyfin.',
-            'state.forbidden': 'Pas de permission pour faire des demandes',
+            'state.forbidden': 'Droits ou quota insuffisants',
             'state.forbidden.hint': 'Ce compte Seerr n\'a pas le droit de faire des demandes, ou son quota est atteint.',
             'season.not-requested': 'Non demandé',
             'season.requested': 'Demandé',
@@ -1361,6 +1364,8 @@
             'prefs.openShort': 'Personnaliser',
             'prefs.title': 'Mes rangées',
             'prefs.hint': 'Ces choix ne valent que pour ce compte. « Réinitialiser » les efface et te ramène aux réglages du serveur.',
+            'prefs.saveFailed': 'Enregistrement impossible. Réessaie dans un instant.',
+            'prefs.resetFailed': 'Réinitialisation impossible. Réessaie dans un instant.',
             'prefs.show': 'Afficher : {0}',
             'prefs.up': 'Monter : {0}',
             'prefs.down': 'Descendre : {0}',
@@ -1419,7 +1424,7 @@
             'state.error': 'Error',
             'state.user-not-found': 'User not found',
             'state.user-not-found.hint': 'This account does not exist in Seerr: the administrator must import it from Jellyfin.',
-            'state.forbidden': 'No permission to make requests',
+            'state.forbidden': 'Missing rights or quota reached',
             'state.forbidden.hint': 'This Seerr account is not allowed to make requests, or its quota is reached.',
             'season.not-requested': 'Not requested',
             'season.requested': 'Requested',
@@ -1472,6 +1477,8 @@
             'prefs.openShort': 'Customize',
             'prefs.title': 'My rows',
             'prefs.hint': 'These choices only apply to this account. "Reset" clears them and returns you to the server settings.',
+            'prefs.saveFailed': 'Could not save. Try again in a moment.',
+            'prefs.resetFailed': 'Could not reset. Try again in a moment.',
             'prefs.show': 'Show: {0}',
             'prefs.up': 'Move up: {0}',
             'prefs.down': 'Move down: {0}',
@@ -1748,6 +1755,11 @@
     function showSeerrFailure(button, failure) {
         applySeerrState(button, failure);
 
+        // L'explication d'un refus ne tenait que dans un `title`, invisible à la télécommande et au tactile.
+        if (SEERR_STATES[failure].hint) {
+            showToast(t(SEERR_STATES[failure].hint));
+        }
+
         if (SEERR_STATES[failure].retry) {
             window.setTimeout(function () {
                 if (button.getAttribute('data-state') === failure) {
@@ -1947,7 +1959,7 @@
         markDialogInHistory(backdrop);
         wireRequestDialog(backdrop, button, mediaType, tmdbId, name);
         enhanceSelectsForTv(backdrop);
-        backdrop.querySelector('.mc-seerr-dialog').focus();
+        var opening = focusOnOpen(backdrop);
 
         // Pas de synopsis ici : le bouton « i » de la carte le donne, et à la télécommande la fiche
         // qui précède cette fenêtre. Le répéter serait un doublon.
@@ -1960,7 +1972,7 @@
         }
 
         return Promise.all(loads).then(function () {
-            if (backdrop.parentNode) {
+            if (backdrop.parentNode && !focusMoved(backdrop, opening)) {
                 focusFirst(backdrop);
             }
         });
@@ -2136,7 +2148,7 @@
                 }
             });
         }
-        backdrop.querySelector('.mc-seerr-dialog').focus();
+        var opening = focusOnOpen(backdrop);
 
         loadDetails(backdrop, mediaType, tmdbId, true).then(function () {
             var overview = backdrop.querySelector('.mc-seerr-overview');
@@ -2145,10 +2157,29 @@
                 overview.removeAttribute('aria-busy');
             }
 
-            if (backdrop.parentNode) {
+            if (backdrop.parentNode && !focusMoved(backdrop, opening)) {
                 focusFirst(backdrop);
             }
         });
+    }
+
+    /**
+     * Focus d'une fenêtre qui vient de s'ouvrir. À la télécommande, le conteneur de la fenêtre ne
+     * dessine aucun cadre : pendant le chargement (saisons, synopsis) rien n'était sélectionné. Le
+     * bouton Annuler/Fermer, déjà là, prend donc le focus tout de suite ; ailleurs, le conteneur
+     * comme avant. Renvoie l'élément focalisé à la télécommande, `null` sinon.
+     */
+    function focusOnOpen(backdrop) {
+        var cancel = layoutCardClass() === ' show-focus' ? backdrop.querySelector('.mc-seerr-cancel') : null;
+
+        (cancel || backdrop.querySelector('.mc-seerr-dialog')).focus();
+
+        return cancel;
+    }
+
+    /** Vrai si, depuis l'ouverture, le focus est allé ailleurs dans la fenêtre : on ne le lui reprend pas. */
+    function focusMoved(backdrop, opening) {
+        return !!opening && document.activeElement !== opening && backdrop.contains(document.activeElement);
     }
 
     /** Premier contrôle visible et actif de la fenêtre, pour le clavier et la télécommande. */
@@ -2231,7 +2262,11 @@
             // demandables — jamais les spéciaux, comme chez Jellyfin Enhanced.
             var checked = !partial && season.Requestable && season.Number > 0;
 
-            html += '<label class="mc-seerr-season' + (enabled ? '' : ' mc-seerr-season-locked') + '">'
+            // À la télécommande, une saison verrouillée se parcourt aussi (sans action) : sinon la liste
+            // semblait s'arrêter à la dernière saison demandable, avec des lignes visibles inatteignables.
+            html += '<label class="mc-seerr-season' + (enabled ? '' : ' mc-seerr-season-locked'
+                + (layoutCardClass() === ' show-focus' ? ' focusable' : '')) + '"'
+                + (!enabled && layoutCardClass() === ' show-focus' ? ' tabindex="0"' : '') + '>'
                 + '<input type="checkbox" class="mc-seerr-toggle mc-seerr-pick" value="' + parseInt(season.Number, 10) + '"'
                 + (season.Number === 0 ? ' data-special="true"' : '')
                 + (checked ? ' checked' : '') + (enabled ? '' : ' disabled') + '>'
@@ -2605,6 +2640,12 @@
         var message = backdrop.querySelector('.mc-seerr-message');
         var key = seerrKey(mediaType, tmdbId);
         var body = { MediaType: mediaType, TmdbId: tmdbId };
+
+        // Pas de double envoi : le bouton reste atteignable (voir plus bas), c'est donc ici qu'on le garde.
+        if (send.getAttribute('aria-disabled') === 'true') {
+            return;
+        }
+
         var options = chosenOptions(backdrop);
         var seasons = null;
 
@@ -2627,7 +2668,9 @@
         }
 
         message.textContent = '';
-        send.disabled = true;
+        // `aria-disabled` et non `disabled` : un bouton désactivé perd le focus, et la fenêtre
+        // n'avait plus de sélection à la télécommande pendant l'envoi.
+        send.setAttribute('aria-disabled', 'true');
         send.textContent = t('sending');
 
         seerrPost('Request', body).then(function (answer) {
@@ -2635,7 +2678,11 @@
 
             seerrStates[key] = has(SEERR_STATES, state) ? state : 'requested';
             applySeerrState(button, seerrStates[key]);
-            closeSeasonDialog();
+
+            // La fenêtre d'un autre titre a pu s'ouvrir pendant l'envoi : celle-ci seule se ferme.
+            if (backdrop.parentNode) {
+                closeSeasonDialog();
+            }
 
             if (seasons) {
                 showToast(t('toast.seasons', [seasons.length, name]));
@@ -2646,10 +2693,20 @@
                     return;
                 }
 
-                message.textContent = failure === 'user-not-found' || failure === 'forbidden' || failure === 'offline'
-                    ? t(SEERR_STATES[failure].label)
+                var known = failure === 'user-not-found' || failure === 'forbidden' || failure === 'offline';
+                var spec = SEERR_STATES[failure];
+
+                // Un refus s'explique dans la fenêtre même (le libellé seul ne dit pas quoi faire),
+                // et en message temporaire, comme sur la carte.
+                message.textContent = known
+                    ? t(spec.label) + (spec.hint ? ' ' + t(spec.hint) : '')
                     : t(seasons ? 'request.failedSeasons' : 'state.error');
-                send.disabled = false;
+
+                if (known && spec.hint) {
+                    showToast(t(spec.hint));
+                }
+
+                send.removeAttribute('aria-disabled');
                 send.textContent = t('dialog.send');
             });
         }).catch(function (error) {
@@ -2731,7 +2788,8 @@
     function toggleOnEnter(event) {
         var target = event.target;
 
-        if (event.keyCode === 13 && target.tagName === 'INPUT' && target.type === 'checkbox') {
+        // OK maintenu : seul l'appui initial agit, sinon la case clignotait à chaque répétition.
+        if (event.keyCode === 13 && !event.repeat && target.tagName === 'INPUT' && target.type === 'checkbox') {
             event.preventDefault();
             target.click();
         }
@@ -3022,12 +3080,27 @@
 
     function fillRow(section, cardsHtml, emptyMessage) {
         var strip = section.querySelector('.mc-strip');
+        // À la télécommande, la tuile « Personnaliser » est le dernier enfant de la bande de la
+        // première rangée : elle reste en place (et son focus avec elle), seules les cartes changent.
+        var tile = strip.querySelector('.mc-prefs-tile');
 
-        if (cardsHtml) {
-            strip.innerHTML = cardsHtml;
-            watchImages(strip);
+        if (tile) {
+            while (tile.previousSibling) {
+                strip.removeChild(tile.previousSibling);
+            }
         } else {
             strip.innerHTML = '';
+        }
+
+        if (cardsHtml) {
+            if (tile) {
+                tile.insertAdjacentHTML('beforebegin', cardsHtml);
+            } else {
+                strip.innerHTML = cardsHtml;
+            }
+
+            watchImages(strip);
+        } else {
             var empty = document.createElement('p');
             empty.className = 'mc-empty';
             empty.textContent = emptyMessage;
@@ -4453,6 +4526,8 @@
                     }
                 }, function (error) {
                     log('réinitialisation impossible', error);
+                    // Le panneau reste ouvert : sans message, rien n'indiquait que le geste avait échoué.
+                    showToast(t('prefs.resetFailed'));
                 });
                 return;
             }
@@ -4467,6 +4542,7 @@
                     }
                 }, function (error) {
                     log('enregistrement impossible', error);
+                    showToast(t('prefs.saveFailed'));
                 });
             }
         });
@@ -4681,18 +4757,21 @@
         }
     }
 
-    /** Vrai quand toutes les rangées du plugin sont masquées, par le compte ou par le serveur. */
-    function allRowsHidden(opts) {
-        return Object.keys(ROW_TOGGLES).every(function (id) {
-            return opts[ROW_TOGGLES[id]] === false;
-        });
-    }
+    /** Les rangées du plugin posées, sans l'entrée de secours du panneau (voir insertPreferencesEntry). */
+    var REAL_ROWS = '.' + ROW_CLASS + ':not(.mc-prefs-only)';
 
     /**
-     * Seul point d'entrée restant quand toutes les rangées sont masquées : un en-tête
-     * discret qui porte le bouton du panneau, à l'endroit où les rangées apparaîtraient.
+     * Seul point d'entrée restant quand aucune rangée n'a pu être posée (toutes masquées par le
+     * compte ou le serveur, ou listes en panne) : un en-tête discret qui porte le bouton du
+     * panneau, à l'endroit où les rangées apparaîtraient. Il ne compte pas comme une rangée :
+     * les nouveaux essais de rendu ne le voient pas (REAL_ROWS), et il cède la place aux
+     * vraies rangées dès qu'elles reviennent.
      */
     function insertPreferencesEntry(container, opts) {
+        if (container.querySelector('.mc-prefs-only')) {
+            return;
+        }
+
         var section = document.createElement('div');
         section.className = 'verticalSection ' + ROW_CLASS + ' mc-prefs-only';
         section.innerHTML = '<div class="sectionTitleContainer sectionTitleContainer-cards'
@@ -4714,7 +4793,7 @@
         scopeMemoryToUser();
 
         var container = findSectionsContainer();
-        if (!container || container.querySelector('.' + ROW_CLASS)) {
+        if (!container || container.querySelector(REAL_ROWS)) {
             return Promise.resolve();
         }
 
@@ -4750,18 +4829,25 @@
                 var target = findSectionsContainer();
 
                 // La page a pu être reconstruite pendant le chargement des données.
-                if (!target || target.querySelector('.' + ROW_CLASS)) {
+                if (!target || target.querySelector(REAL_ROWS)) {
                     return null;
                 }
 
                 if (!collected.rows.length) {
-                    // Le bouton du panneau vit sur une rangée du plugin : un compte qui les a
-                    // toutes masquées n'avait plus aucun moyen de revenir sur son choix.
-                    if (opts.AllowUserPreferences && allRowsHidden(opts)) {
+                    // Le bouton du panneau vit sur une rangée du plugin : un compte qui n'en a
+                    // plus aucune (toutes masquées, ou listes en panne) n'avait plus aucun moyen
+                    // de revenir sur son choix.
+                    if (opts.AllowUserPreferences) {
                         insertPreferencesEntry(target, opts);
                     }
 
                     return null;
+                }
+
+                var entry = target.querySelector('.mc-prefs-only');
+
+                if (entry) {
+                    entry.parentNode.removeChild(entry);
                 }
 
                 var librarySection = placeRows(target, collected.rows, collected.order, nativeLayout);
@@ -4799,7 +4885,7 @@
             return;
         }
 
-        if (container.querySelector('.' + ROW_CLASS)) {
+        if (container.querySelector(REAL_ROWS)) {
             emptyStreak = 0;
             emptyUntil = 0;
             return;
