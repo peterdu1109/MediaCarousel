@@ -49,3 +49,18 @@
 .layout-tv .sectionTitle {
     font-size: 1.5rem !important;
 }
+
+/* Regles reelles d'ElegantFin (v1.5.14, « Hover Preview Info ») : sur ordinateur, la seconde
+   ligne d'une carte (annee, episode) est masquee au repos et n'apparait qu'au survol ou au
+   focus. Notre ligne « Absent de la bibliotheque » en dependait aussi : invisible au repos. */
+.layout-desktop .card-hoverable .cardText-secondary {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+}
+
+.layout-desktop .card-hoverable:hover .cardText-secondary,
+.layout-desktop .card-hoverable:focus-within .cardText-secondary {
+    max-height: 3em;
+    opacity: 1;
+}

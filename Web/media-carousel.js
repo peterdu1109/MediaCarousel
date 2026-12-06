@@ -515,6 +515,12 @@
                n'est pas cliquable, l'affiche est atténuée, la seconde ligne le dit. */
             '.mc-row .mc-unavailable .cardImageContainer{opacity:.55;}',
 
+            /* Sur ordinateur, ElegantFin masque la seconde ligne de toute carte survolable
+               (`.layout-desktop .card-hoverable .cardText-secondary`, opacité 0) jusqu'au
+               survol : « Absent de la bibliothèque » resterait invisible au repos. Quatre
+               classes, donc gagnant quel que soit l'ordre des feuilles. */
+            '.layout-desktop .mc-row .mc-unavailable .cardText-secondary{max-height:3em;opacity:1;}',
+
             /* Bouton de demande à Seerr, à la manière de Jellyfin Enhanced : même voile en
                dégradé au bas de l'affiche, mêmes couleurs, mêmes icônes, et un ▼ quand une
                série ouvre le choix des saisons. Comme chez lui, il n'apparaît qu'au survol ou

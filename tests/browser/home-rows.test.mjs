@@ -518,6 +518,7 @@ await themed.goto('file://' + path.join(here, 'home.html'));
 await themed.evaluate(stub);
 await themed.evaluate(script);
 await themed.waitForFunction(() => document.querySelectorAll('.mc-row').length === 10, { timeout: 8000 });
+await themed.evaluate(() => document.documentElement.classList.add('layout-desktop'));
 await themed.addStyleTag({ path: path.join(here, 'theme-excerpt.css') });
 await themed.waitForTimeout(300);
 
@@ -560,6 +561,13 @@ const theme = await themed.evaluate(() => {
       return Math.round(p.right - c.right) > 1;
     })(),
     stripPaddingRight: getComputedStyle(strip).paddingRight,
+    // « Absent de la bibliotheque » doit se lire au repos, malgre la regle du theme qui masque la seconde ligne.
+    absentAuRepos: (() => {
+      const ligne = document.querySelector('.mc-row .mc-unavailable .cardText-secondary');
+      const g = getComputedStyle(ligne);
+      return { opacite: g.opacity, hauteurMax: g.maxHeight, hauteur: Math.round(ligne.getBoundingClientRect().height),
+        carteSurvolable: !!ligne.closest('.card-hoverable') };
+    })(),
     caleDeFin: getComputedStyle(strip, '::after').content,
     // Et le bord gauche de la premiere carte doit tomber sur celui de la reference.
     bordGauche: (() => {
@@ -3467,6 +3475,8 @@ check('THEME: une carte classee s elargit pour loger son chiffre, malgre le them
   theme.carteClassee > theme.carteNative * 1.4, [theme.carteClassee, theme.carteNative]);
 check('THEME: l affiche ne deborde jamais de sa carte',
   theme.afficheDeborde === false, theme);
+check('LOT B 29: sous ElegantFin sur ordinateur, « Absent de la bibliotheque » est visible au repos',
+  theme.absentAuRepos.carteSurvolable && theme.absentAuRepos.opacite === '1' && theme.absentAuRepos.hauteur > 0, theme.absentAuRepos);
 check('THEME: la premiere carte s aligne sur celle de la section native',
   theme.bordGauche < 0.5, theme.bordGauche);
 check('THEME: sous un theme aussi, nos affiches gardent la taille native',
