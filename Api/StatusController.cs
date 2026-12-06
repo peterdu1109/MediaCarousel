@@ -153,7 +153,7 @@ public class StatusController : ControllerBase
                 DurationSeconds = report.DurationSeconds,
                 Running = running,
                 Failures = report.Failures
-                    .Select(f => new RefreshFailureDto { Section = f.Section, Message = f.Message })
+                    .Select(f => new RefreshFailureDto { Section = f.Section, Message = f.Message, Code = f.Code, SectionKey = f.SectionKey })
                     .ToArray()
             },
             PlaybackReporting = _playback.IsAvailable,

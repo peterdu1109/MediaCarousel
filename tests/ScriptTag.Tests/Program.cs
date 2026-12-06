@@ -1613,6 +1613,26 @@ Check("TITRES: les neuf titres des options passent par la regle",
     System.Text.RegularExpressions.Regex.Matches(codeOptionsClient, @"RowTitles\.ForClient\(config\.\w+RowTitle, defaults\.\w+RowTitle\)").Count == 9
     && !codeOptionsClient.Contains("= config.LocalRowTitle,", StringComparison.Ordinal));
 
+
+// Echecs du recalcul : des codes que la page traduit.
+Check("BILAN: une cle refusee (401, 403) a son code",
+    RefreshErrors.CodeOf(new HttpRequestException("x", null, System.Net.HttpStatusCode.Unauthorized)) == "key-refused"
+    && RefreshErrors.CodeOf(new HttpRequestException("x", null, System.Net.HttpStatusCode.Forbidden)) == "key-refused");
+Check("BILAN: les autres pannes de la source ont chacune leur code",
+    RefreshErrors.CodeOf(new HttpRequestException("x", null, System.Net.HttpStatusCode.NotFound)) == "not-found"
+    && RefreshErrors.CodeOf(new HttpRequestException("x", null, System.Net.HttpStatusCode.TooManyRequests)) == "rate-limited"
+    && RefreshErrors.CodeOf(new HttpRequestException("x", null, System.Net.HttpStatusCode.BadGateway)) == "source-down"
+    && RefreshErrors.CodeOf(new HttpRequestException("x")) == "network"
+    && RefreshErrors.CodeOf(new TimeoutException()) == "timeout"
+    && RefreshErrors.CodeOf(new EmptySourceException("x")) == "empty-source"
+    && RefreshErrors.CodeOf(new InvalidOperationException("x")) == "error");
+var bilanCodes = new RefreshHealth();
+bilanCodes.BeginRun();
+bilanCodes.RecordFailure("Top mondial", new HttpRequestException("x", null, System.Net.HttpStatusCode.Unauthorized));
+bilanCodes.EndRun();
+Check("BILAN: l'echec garde son code et la cle de sa section",
+    bilanCodes.Snapshot().Report.Failures is [{ Code: "key-refused", SectionKey: "globalTop" }]);
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 

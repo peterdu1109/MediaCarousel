@@ -33,6 +33,12 @@ public sealed class RefreshFailureDto
 
     /// <summary>Obtient ou définit le message de l'erreur rattrapée.</summary>
     public string Message { get; set; } = string.Empty;
+
+    /// <summary>Obtient ou définit le code de l'erreur, que la page traduit.</summary>
+    public string Code { get; set; } = "error";
+
+    /// <summary>Obtient ou définit la clé de la section, que la page traduit, ou <see langword="null"/>.</summary>
+    public string? SectionKey { get; set; }
 }
 
 /// <summary>

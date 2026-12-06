@@ -52,7 +52,8 @@ public sealed class RefreshHealth
         lock (_lock)
         {
             // Le message suffit : la pile complète est déjà dans le journal du serveur.
-            _currentFailures.Add(new RefreshFailure(section, exception.Message));
+            _currentFailures.Add(new RefreshFailure(
+                section, exception.Message, RefreshErrors.CodeOf(exception), RefreshErrors.SectionKey(section)));
         }
     }
 
@@ -91,7 +92,9 @@ public sealed class RefreshHealth
 /// </summary>
 /// <param name="Section">Nom lisible de la section.</param>
 /// <param name="Message">Message de l'erreur rattrapée.</param>
-public readonly record struct RefreshFailure(string Section, string Message);
+/// <param name="Code">Code stable de l'erreur, que la page traduit (voir <see cref="RefreshErrors"/>).</param>
+/// <param name="SectionKey">Clé de la section, que la page traduit, ou <see langword="null"/>.</param>
+public readonly record struct RefreshFailure(string Section, string Message, string Code = "error", string? SectionKey = null);
 
 /// <summary>
 /// Bilan figé d'un recalcul achevé.

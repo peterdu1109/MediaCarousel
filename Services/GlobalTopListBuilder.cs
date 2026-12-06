@@ -107,7 +107,7 @@ public sealed class GlobalTopListBuilder
                     mediaKind == TopListMediaKind.Series))
             {
                 // Levée plutôt que publiée : le classement précédent reste, et le bilan le dit.
-                throw new InvalidOperationException($"{provider.Kind} n'a renvoyé aucun titre.");
+                throw new EmptySourceException($"{provider.Kind} n'a renvoyé aucun titre.");
             }
 
             _logger.LogInformation("{Provider} n'a aucun titre pour cette liste.", provider.Kind);
