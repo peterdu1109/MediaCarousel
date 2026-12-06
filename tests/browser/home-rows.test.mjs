@@ -3238,6 +3238,32 @@ const prefsEchecReset = await toastMesure();
 await prefsEchec.close();
 
 
+// LOT B (2026-12-06) — performances et finitions.
+// Point 35 : une page qui mute en continu ne repousse pas le rendu indefiniment.
+const rafale = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+rafale.on('pageerror', e => errors.push('pageerror(lot B rafale): ' + e.message));
+await rafale.goto('file://' + path.join(here, 'home.html'));
+await rafale.evaluate(stub);
+await rafale.evaluate(script);
+await rafale.waitForFunction(() => document.querySelectorAll('.mc-row').length === 10, { timeout: 8000 });
+// Les essais de demarrage du script (0, 400, 1200, 3000 ms) rendraient avant l'echeance : on les laisse passer.
+await rafale.waitForTimeout(3300);
+const rafaleMesure = await rafale.evaluate(() => new Promise((resolve) => {
+  const racine = document.querySelector('#homeTab .homeSectionsContainer');
+  racine.innerHTML = '<div class="verticalSection section0"><div class="card" data-type="CollectionFolder">Films</div></div>'
+    + '<div class="verticalSection section1"></div>';
+  const debut = performance.now();
+  let posee = null;
+  const minuterie = window.setInterval(() => {
+    const cible = document.querySelector('#homeTab .homeSectionsContainer .section1');
+    if (cible) { cible.appendChild(document.createElement('i')); }
+    if (posee === null && document.querySelector('.mc-row')) { posee = Math.round(performance.now() - debut); }
+    if (performance.now() - debut > 2000) { window.clearInterval(minuterie); resolve({ posee }); }
+  }, 100);
+}));
+await rafale.close();
+
+
 await browser.close();
 
 let failed = 0;
@@ -3983,6 +4009,8 @@ check('LOT A 9: Enregistrer en echec : message visible, au-dessus du panneau qui
 check('LOT A 9: Reinitialiser en echec : message visible, au-dessus du panneau qui reste ouvert',
   /Réinitialisation impossible/.test(prefsEchecReset.texte || '') && prefsEchecReset.visible && prefsEchecReset.opacite === '1'
     && prefsEchecReset.audessus && prefsEchecReset.panneau, prefsEchecReset);
+check('LOT B 35: une mutation toutes les 100 ms ne repousse pas le rendu (rangees avant 600 ms)',
+  rafaleMesure.posee !== null && rafaleMesure.posee < 600, rafaleMesure);
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');

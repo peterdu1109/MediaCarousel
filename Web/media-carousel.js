@@ -4897,8 +4897,16 @@
     }
 
     function schedule() {
-        window.clearTimeout(scheduled);
-        scheduled = window.setTimeout(render, 250);
+        // Une minuterie déjà en attente n'est pas repoussée : une page qui mute en continu
+        // (carrousel natif, compte à rebours) ne doit pas retarder le rendu indéfiniment.
+        if (scheduled) {
+            return;
+        }
+
+        scheduled = window.setTimeout(function () {
+            scheduled = null;
+            render();
+        }, 250);
     }
 
     function holdsHome(node) {
