@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data;
+using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
 using JellyfinCarouselPlugin.Models;
 using JellyfinCarouselPlugin.Services;
 using MediaBrowser.Controller.Dto;
@@ -35,6 +37,10 @@ public class CatalogController : ControllerBase
     private readonly ILibraryManager _libraryManager;
     private readonly IUserManager _userManager;
     private readonly IDtoService _dtoService;
+
+    // Le total que voit un compte restreint pour un studio ou un genre : une requête par entrée,
+    // gardée une minute pour que l'accueil de ce compte ne la refasse pas à chaque affichage.
+    private static readonly BoundedCache<int> AccountTotals = new(TimeSpan.FromMinutes(1), 2000);
 
     /// <summary>
     /// Initialise une nouvelle instance de la classe <see cref="CatalogController"/>.
@@ -81,7 +87,7 @@ public class CatalogController : ControllerBase
     {
         var snapshot = _store.Get(kind);
         var take = Math.Clamp(limit ?? snapshot.Entries.Count, 0, 100);
-        var visibleLibraries = ResolveVisibleLibraries();
+        var visibleLibraries = ResolveVisibleLibraries(out var restrictedUser);
 
         var entries = new List<CatalogEntryDto>(Math.Min(take, snapshot.Entries.Count));
         var items = new List<BaseItem>();
@@ -95,6 +101,15 @@ public class CatalogController : ControllerBase
         foreach (var entry in snapshot.Entries)
         {
             var count = CatalogVisibility.Count(entry, visibleLibraries);
+
+            // Les bibliothèques ne disent pas tout : une limite d'âge ou une étiquette bloquée
+            // cache des titres au sein d'une bibliothèque visible. Un nom qui n'existe que dans
+            // ces titres ne doit pas apparaître, ni gonfler le classement.
+            if (count > 0 && restrictedUser is not null)
+            {
+                count = CatalogVisibility.Limit(count, CountForAccount(restrictedUser, kind, entry.ItemId));
+            }
+
             if (count > 0)
             {
                 visible.Add((entry, count));
@@ -166,8 +181,9 @@ public class CatalogController : ControllerBase
     /// Les identifiants des bibliothèques visibles, ou <see langword="null"/> si le filtrage ne
     /// s'applique pas : clé d'API, ou compte qu'aucune règle ne restreint.
     /// </returns>
-    private IReadOnlyCollection<Guid>? ResolveVisibleLibraries()
+    private IReadOnlyCollection<Guid>? ResolveVisibleLibraries(out User? restrictedUser)
     {
+        restrictedUser = null;
         var claim = User.Claims.FirstOrDefault(c => string.Equals(c.Type, UserIdClaim, StringComparison.OrdinalIgnoreCase))?.Value;
 
         // Une clé d'API n'est rattachée à aucun utilisateur et vaut administrateur : rien à filtrer.
@@ -190,6 +206,8 @@ public class CatalogController : ControllerBase
             return null;
         }
 
+        restrictedUser = user;
+
         try
         {
             return _libraryManager.GetUserRootFolder()
@@ -201,6 +219,48 @@ public class CatalogController : ControllerBase
         {
             // Faute de pouvoir établir les droits, on ne publie rien plutôt que de publier trop.
             return Array.Empty<Guid>();
+        }
+    }
+
+    /// <summary>
+    /// Compte les films et séries d'un studio ou d'un genre que ce compte a le droit de voir.
+    /// </summary>
+    /// <returns>Le total vu par le compte, ou <see langword="null"/> si la requête échoue.</returns>
+    private int? CountForAccount(User user, CatalogKind kind, Guid itemId)
+    {
+        var key = string.Concat(user.Id.ToString("N"), kind == CatalogKind.Studios ? "s" : "g", itemId.ToString("N"));
+        if (AccountTotals.TryGet(key, DateTime.UtcNow, out var cached))
+        {
+            return cached;
+        }
+
+        try
+        {
+            var query = new InternalItemsQuery(user)
+            {
+                IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series },
+                Recursive = true,
+                Limit = 1,
+                EnableTotalRecordCount = true
+            };
+
+            if (kind == CatalogKind.Studios)
+            {
+                query.StudioIds = new[] { itemId };
+            }
+            else
+            {
+                query.GenreIds = new[] { itemId };
+            }
+
+            var total = _libraryManager.GetItemsResult(query).TotalRecordCount;
+            AccountTotals.Set(key, total, DateTime.UtcNow);
+            return total;
+        }
+        catch (Exception)
+        {
+            // Faute de pouvoir établir ce que le compte voit, on ne publie pas l'entrée.
+            return 0;
         }
     }
 

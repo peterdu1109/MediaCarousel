@@ -42,4 +42,13 @@ public static class CatalogVisibility
 
         return total;
     }
+
+    /// <summary>
+    /// Borne le décompte des bibliothèques visibles par ce que le compte voit vraiment.
+    /// </summary>
+    /// <param name="count">Le décompte par bibliothèques visibles.</param>
+    /// <param name="accountTotal">Le total vu par le compte (limite d'âge, étiquettes bloquées comprises), ou <see langword="null"/> s'il est inconnu.</param>
+    /// <returns>Le décompte retenu ; zéro quand le total est inconnu, pour ne rien publier de trop.</returns>
+    public static int Limit(int count, int? accountTotal)
+        => accountTotal is null ? 0 : Math.Min(count, Math.Max(accountTotal.Value, 0));
 }

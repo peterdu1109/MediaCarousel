@@ -1350,6 +1350,20 @@ Check("DROITS: entree sans ventilation, sans filtrage : total",
 Check("DROITS: entree ventilee, compte filtre : ses bibliotheques seules",
     CatalogVisibility.Count(ventilee, new[] { bibliothequeVue }) == 2);
 
+// D34 : une limite d'age ou une etiquette bloquee cache des titres dans une bibliotheque
+// visible ; le total que voit le compte borne le decompte, et l'inconnu ne publie rien.
+Check("DROITS: total du compte a zero (titres tous bloques) : l'entree disparait",
+    CatalogVisibility.Limit(5, 0) == 0);
+Check("DROITS: total du compte plus petit : il borne le decompte",
+    CatalogVisibility.Limit(5, 2) == 2);
+Check("DROITS: total du compte plus grand (autre bibliotheque exclue) : le decompte garde sa borne",
+    CatalogVisibility.Limit(5, 40) == 5);
+Check("DROITS: total inconnu : rien n'est publie",
+    CatalogVisibility.Limit(5, null) == 0);
+var codeCatalogue = CodeSansCommentaires(Path.Combine("Api", "CatalogController.cs"));
+Check("DROITS: le catalogue borne le decompte d'un compte restreint par ce qu'il voit",
+    codeCatalogue.Contains("CatalogVisibility.Limit(count, CountForAccount(restrictedUser, kind, entry.ItemId))"));
+
 // Les routes Seerr suivent la regle du classement : aucun titre absent pour un compte
 // restreint. Les droits ne se simulent pas hors serveur : le controle porte sur le code.
 var codeSeerr = CodeSansCommentaires(Path.Combine("Api", "SeerrController.cs"));
