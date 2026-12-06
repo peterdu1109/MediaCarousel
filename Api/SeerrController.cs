@@ -197,6 +197,30 @@ public class SeerrController : ControllerBase
                 return BadRequest();
             }
 
+            // Seerr ignorerait en silence le choix d'un compte sans le droit avancé.
+            var (allowed, rightsFailure) = await _seerr.CanChooseDestinationAsync(baseUrl, apiKey, userId, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (rightsFailure == SeerrFailure.UserNotFound)
+            {
+                return NotFound(new SeerrStateDto { MediaType = item.MediaType!, TmdbId = item.TmdbId, Error = ErrorCode(rightsFailure) });
+            }
+
+            if (rightsFailure != SeerrFailure.None)
+            {
+                return StatusCode(StatusCodes.Status502BadGateway, new SeerrStateDto
+                {
+                    MediaType = item.MediaType!,
+                    TmdbId = item.TmdbId,
+                    Error = ErrorCode(rightsFailure)
+                });
+            }
+
+            if (!allowed)
+            {
+                return BadRequest();
+            }
+
             choice = new SeerrChoice(serverId, profileId, item.RootFolder);
             var (servers, serversFailure) = await _seerr.GetServersAsync(baseUrl, apiKey, item.MediaType!, cancellationToken)
                 .ConfigureAwait(false);
@@ -242,7 +266,7 @@ public class SeerrController : ControllerBase
     /// </summary>
     /// <param name="item">Le type de média : les séries vont à Sonarr, les films à Radarr.</param>
     /// <param name="cancellationToken">Jeton d'annulation.</param>
-    /// <response code="404">Les options avancées ne sont pas proposées.</response>
+    /// <response code="404">Les options avancées ne sont pas proposées, ou le compte Seerr lié n'a pas le droit de les choisir.</response>
     /// <returns>Les serveurs, avec leurs profils et leurs dossiers.</returns>
     [HttpPost("Options")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -270,6 +294,31 @@ public class SeerrController : ControllerBase
             return BadRequest();
         }
 
+        // Seerr ignore le choix d'un compte sans le droit avancé : mieux vaut ne rien proposer
+        // (le script laisse alors la demande partir avec les réglages par défaut de Seerr).
+        var userId = ResolveUserId();
+        if (userId == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        var (allowed, rightsFailure) = await _seerr.CanChooseDestinationAsync(baseUrl, apiKey, userId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (rightsFailure is not (SeerrFailure.None or SeerrFailure.UserNotFound))
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, new SeerrStateDto
+            {
+                MediaType = item.MediaType!,
+                Error = ErrorCode(rightsFailure)
+            });
+        }
+
+        if (!allowed)
+        {
+            return NotFound();
+        }
+
         var (servers, failure) = await _seerr.GetServersAsync(baseUrl, apiKey, item.MediaType!, cancellationToken)
             .ConfigureAwait(false);
 
@@ -284,7 +333,7 @@ public class SeerrController : ControllerBase
 
         return Ok(new SeerrOptionsDto
         {
-            Servers = servers.Select(s => new SeerrServerDto
+            Servers = SeerrRules.OfferedServers(servers).Select(s => new SeerrServerDto
             {
                 Id = s.Id,
                 Name = s.Name,
@@ -512,6 +561,7 @@ public class SeerrController : ControllerBase
         SeerrFailure.UserNotFound => "user-not-found",
         SeerrFailure.Forbidden => "forbidden",
         SeerrFailure.Unauthorized => "unauthorized",
+        SeerrFailure.Redirected => "redirected",
         SeerrFailure.Offline => "offline",
         _ => "error"
     };

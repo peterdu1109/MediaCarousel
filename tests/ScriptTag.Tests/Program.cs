@@ -1501,6 +1501,105 @@ Check("ROBUSTESSE: TryTouch rend vrai quand l'horodatage est pose",
         health.Snapshot().Report.Failures.Count == 0);
 }
 
+
+// ------------------------------------------------------------------
+// Lot C : options Seerr, redirections, adresse des caches, verrou, calculs vides.
+// ------------------------------------------------------------------
+
+// Options avancees : Seerr (3.5.2, MediaRequest.ts) les ignore sans MANAGE_REQUESTS, REQUEST_ADVANCED
+// ou ADMIN, et ecarte un serveur 4K quand la demande n'envoie pas is4k.
+Check("SEERR: le droit avance vient de ADMIN (2), MANAGE_REQUESTS (16) ou REQUEST_ADVANCED (8192)",
+    SeerrRules.CanChooseDestination(2) && SeerrRules.CanChooseDestination(16) && SeerrRules.CanChooseDestination(8192)
+    && SeerrRules.CanChooseDestination(32 | 8192));
+Check("SEERR: sans ces droits, le choix est ignore par Seerr : rien n'est propose",
+    !SeerrRules.CanChooseDestination(0) && !SeerrRules.CanChooseDestination(32 | 1024 | 262144));
+var compteSeerr = SeerrRules.FindSeerrAccount(
+    """{"results":[{"id":9,"permissions":8224,"jellyfinUserId":"22ae9f6f-970a-4447-a5f7-02ae3fbeb896"}]}""",
+    Guid.Parse("22ae9f6f970a4447a5f702ae3fbeb896"));
+Check("SEERR: le compte lie est lu avec ses droits", compteSeerr is { Id: 9, Permissions: 8224 }
+    && SeerrRules.CanChooseDestination(compteSeerr.Permissions));
+Check("SEERR: des droits absents valent aucun droit",
+    SeerrRules.FindSeerrAccount("""{"results":[{"id":9,"jellyfinUserId":"22ae9f6f970a4447a5f702ae3fbeb896"}]}""",
+        Guid.Parse("22ae9f6f970a4447a5f702ae3fbeb896")) is { Permissions: 0 });
+Check("SEERR: un serveur 4K n'est pas propose",
+    SeerrRules.OfferedServers(detailles).Count == 1 && !SeerrRules.OfferedServers(detailles)[0].Is4k);
+Check("SEERR: un choix visant un serveur 4K ne passe pas — Seerr l'ecarterait",
+    !SeerrRules.IsAllowedChoice(detailles, new SeerrChoice(1, 7, "/series-4k")));
+
+// Redirections : la cle d'API est un en-tete personnalise, que .NET garde en changeant d'hote.
+{
+    using var cible = new System.Net.HttpListener();
+    using var origine = new System.Net.HttpListener();
+    int Libre() { var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); l.Start(); var p = ((System.Net.IPEndPoint)l.LocalEndpoint).Port; l.Stop(); return p; }
+    var portCible = Libre();
+    var portOrigine = Libre();
+    cible.Prefixes.Add($"http://127.0.0.1:{portCible}/");
+    origine.Prefixes.Add($"http://127.0.0.1:{portOrigine}/");
+    cible.Start();
+    origine.Start();
+    string? cleVueParLaCible = null;
+    var cibleAtteinte = false;
+    _ = Task.Run(async () =>
+    {
+        var contexte = await cible.GetContextAsync();
+        cibleAtteinte = true;
+        cleVueParLaCible = contexte.Request.Headers["X-Api-Key"];
+        contexte.Response.Close();
+    });
+    _ = Task.Run(async () =>
+    {
+        var contexte = await origine.GetContextAsync();
+        contexte.Response.StatusCode = 302;
+        contexte.Response.RedirectLocation = $"http://127.0.0.1:{portCible}/vole";
+        contexte.Response.Close();
+    });
+    using var client = new HttpClient(SeerrHttp.CreateHandler());
+    using var requete = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{portOrigine}/api/v1/auth/me");
+    requete.Headers.TryAddWithoutValidation("X-Api-Key", "secret");
+    using var reponse = await client.SendAsync(requete);
+    await Task.Delay(300);
+    Check("SEERR: le client de Seerr rend la redirection telle quelle, sans la suivre", (int)reponse.StatusCode == 302);
+    Check("SEERR: la cle d'API n'arrive jamais a l'adresse de la redirection", !cibleAtteinte && cleVueParLaCible is null);
+    cible.Stop();
+    origine.Stop();
+}
+var codeRegistrator = CodeSansCommentaires("PluginServiceRegistrator.cs");
+var codeClientSeerr2 = CodeSansCommentaires(Path.Combine("Services", "SeerrClient.cs"));
+Check("SEERR: le client nomme du plugin est enregistre et utilise, la 3xx est signalee",
+    codeRegistrator.Contains("AddHttpClient(SeerrHttp.ClientName)", StringComparison.Ordinal)
+    && codeRegistrator.Contains("SeerrHttp.CreateHandler", StringComparison.Ordinal)
+    && codeClientSeerr2.Contains("CreateClient(SeerrHttp.ClientName)", StringComparison.Ordinal)
+    && !codeClientSeerr2.Contains("NamedClient.Default", StringComparison.Ordinal)
+    && codeClientSeerr2.Contains("SeerrFailure.Redirected", StringComparison.Ordinal));
+
+// Changer de Seerr : l'adresse est dans toutes les cles des caches.
+Check("SEERR: comptes, etats et synopsis sont gardes par adresse",
+    codeClientSeerr2.Contains("var userKey = baseUrl + \"|\"", StringComparison.Ordinal)
+    && !codeClientSeerr2.Contains("StateKey(mediaType", StringComparison.Ordinal)
+    && !codeClientSeerr2.Contains("StateKey(SeerrRules", StringComparison.Ordinal)
+    && !codeClientSeerr2.Contains("_users[jellyfinUserId]", StringComparison.Ordinal));
+var codeControleurSeerr = CodeSansCommentaires(Path.Combine("Api", "SeerrController.cs"));
+Check("SEERR: les options et le choix d'une demande passent par le droit avance du compte, sans serveur 4K",
+    System.Text.RegularExpressions.Regex.Matches(codeControleurSeerr, @"CanChooseDestinationAsync\(").Count == 2
+    && codeControleurSeerr.Contains("SeerrRules.OfferedServers(servers)", StringComparison.Ordinal));
+
+// Verrou du recalcul : une ecriture qui leve ne doit pas le garder.
+var codeRecalculVerrou = CodeSansCommentaires(Path.Combine("Services", "TopListRefreshService.cs"));
+var apresFinallyVerrou = codeRecalculVerrou[codeRecalculVerrou.IndexOf("plugin.SaveCollectionIds(", StringComparison.Ordinal)..];
+Check("RECALCUL: l'ecriture des identifiants est rattrapee, le verrou est rendu quoi qu'il arrive",
+    apresFinallyVerrou.Contains("Les identifiants des collections n'ont pas pu", StringComparison.Ordinal)
+    && apresFinallyVerrou.IndexOf("_gate.Release()", StringComparison.Ordinal) > apresFinallyVerrou.IndexOf("finally", StringComparison.Ordinal)
+    && apresFinallyVerrou.IndexOf("catch (Exception ex)", StringComparison.Ordinal) < apresFinallyVerrou.IndexOf("_gate.Release()", StringComparison.Ordinal));
+
+// Calcul sans resultat : la date est gardee, la page ne dit plus « en attente du premier calcul ».
+Check("ETAT: un instantane jamais calcule n'a pas de date",
+    StatusRules.StampOf(TopListSnapshot.Empty(TopListKind.Global)) is null
+    && StatusRules.StampOf(CatalogSnapshot.Empty(CatalogKind.Studios)) is null);
+var calculVide = new TopListSnapshot(TopListKind.Global, "Tmdb", Array.Empty<TopListEntry>());
+Check("ETAT: un calcul sans titre garde sa date",
+    StatusRules.IsComputed(calculVide) && StatusRules.StampOf(calculVide) == calculVide.GeneratedUtc
+    && StatusRules.StampOf(new CatalogSnapshot(CatalogKind.Studios, Array.Empty<CatalogEntry>())) is not null);
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 

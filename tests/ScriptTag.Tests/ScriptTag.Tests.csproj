@@ -28,6 +28,8 @@
     <Compile Include="../../Services/PlaybackDate.cs" />
     <Compile Include="../../Services/TrendingKey.cs" />
     <Compile Include="../../Services/SeerrRules.cs" />
+    <Compile Include="../../Services/SeerrHttp.cs" />
+    <Compile Include="../../Services/StatusRules.cs" />
     <Compile Include="../../Services/UserPreferenceRules.cs" />
     <Compile Include="../../Configuration/UserRowPreferences.cs" />
     <Compile Include="../../Api/ClientOptionsDto.cs" />
@@ -51,6 +53,8 @@
     <Compile Include="../../Services/RequestUser.cs" />
     <Compile Include="../../Services/BoundedCache.cs" />
     <Compile Include="../../Models/CatalogEntry.cs" />
+    <Compile Include="../../Models/CatalogKind.cs" />
+    <Compile Include="../../Models/CatalogSnapshot.cs" />
   </ItemGroup>
 
 </Project>

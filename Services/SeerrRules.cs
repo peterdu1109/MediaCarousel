@@ -33,6 +33,11 @@ public static class SeerrRules
     /// <summary>Type de média Seerr d'une série.</summary>
     public const string Tv = "tv";
 
+    // Droits de Seerr 3.5.2, server/lib/permissions.ts.
+    private const int SeerrAdmin = 2;
+    private const int SeerrManageRequests = 16;
+    private const int SeerrRequestAdvanced = 8192;
+
     /// <summary>« Demander » : le titre peut être demandé.</summary>
     public const string StateRequest = "request";
 
@@ -144,6 +149,15 @@ public static class SeerrRules
     /// <param name="jellyfinUserId">Compte Jellyfin cherché.</param>
     /// <returns>L'identifiant du compte Seerr, ou <see langword="null"/> s'il n'y en a pas.</returns>
     public static int? FindSeerrUserId(string usersJson, Guid jellyfinUserId)
+        => FindSeerrAccount(usersJson, jellyfinUserId)?.Id;
+
+    /// <summary>
+    /// Retrouve le compte Seerr lié à un compte Jellyfin, avec ses droits.
+    /// </summary>
+    /// <param name="usersJson">Réponse de <c>GET /api/v1/user</c>.</param>
+    /// <param name="jellyfinUserId">Compte Jellyfin cherché.</param>
+    /// <returns>Le compte Seerr, ou <see langword="null"/> s'il n'y en a pas.</returns>
+    public static SeerrAccount? FindSeerrAccount(string usersJson, Guid jellyfinUserId)
     {
         using var document = JsonDocument.Parse(usersJson);
 
@@ -163,12 +177,41 @@ public static class SeerrRules
                 && user.TryGetProperty("id", out var id)
                 && id.ValueKind == JsonValueKind.Number)
             {
-                return id.GetInt32();
+                var permissions = user.TryGetProperty("permissions", out var rights)
+                    && rights.ValueKind == JsonValueKind.Number
+                    && rights.TryGetInt32(out var value) ? value : 0;
+
+                return new SeerrAccount(id.GetInt32(), permissions);
             }
         }
 
         return null;
     }
+
+    /// <summary>
+    /// Indique si un compte Seerr peut choisir le serveur, le profil et le dossier d'une demande.
+    /// </summary>
+    /// <remarks>
+    /// Seerr 3.5.2 (<c>server/entity/MediaRequest.ts</c>, <c>request()</c>) ignore ces choix sans
+    /// <c>MANAGE_REQUESTS</c> ou <c>REQUEST_ADVANCED</c>, et le droit <c>ADMIN</c> vaut tous les
+    /// droits (<c>server/lib/permissions.ts</c>). Valeurs lues dans ce second fichier.
+    /// </remarks>
+    /// <param name="permissions">Le champ <c>permissions</c> du compte Seerr.</param>
+    /// <returns>Vrai si Seerr tiendra compte du choix.</returns>
+    public static bool CanChooseDestination(int permissions)
+        => (permissions & (SeerrAdmin | SeerrManageRequests | SeerrRequestAdvanced)) != 0;
+
+    /// <summary>
+    /// Les serveurs que l'on propose : jamais ceux de la 4K.
+    /// </summary>
+    /// <remarks>
+    /// La demande n'envoie pas <c>is4k</c> ; Seerr écarte alors un serveur 4K, et avec lui le
+    /// profil et le dossier choisis, pour prendre son serveur par défaut.
+    /// </remarks>
+    /// <param name="servers">Les serveurs publiés par Seerr.</param>
+    /// <returns>Les serveurs qui ne sont pas 4K.</returns>
+    public static IReadOnlyList<SeerrServer> OfferedServers(IReadOnlyList<SeerrServer> servers)
+        => servers.Where(s => !s.Is4k).ToArray();
 
     /// <summary>
     /// Lit l'état d'un titre dans la réponse de <c>GET /api/v1/movie/{id}</c> ou
@@ -529,7 +572,7 @@ public static class SeerrRules
     /// <returns>Vrai si le serveur existe, et que le profil et le dossier sont les siens.</returns>
     public static bool IsAllowedChoice(IReadOnlyList<SeerrServer> servers, SeerrChoice choice)
     {
-        var server = servers.FirstOrDefault(s => s.Id == choice.ServerId);
+        var server = OfferedServers(servers).FirstOrDefault(s => s.Id == choice.ServerId);
 
         return server is not null
             && server.Profiles.Any(p => p.Id == choice.ProfileId)
@@ -778,6 +821,13 @@ public static class SeerrRules
             && element.TryGetProperty(name, out var property)
             && property.ValueKind == JsonValueKind.True;
 }
+
+/// <summary>
+/// Le compte Seerr lié à un compte Jellyfin.
+/// </summary>
+/// <param name="Id">Identifiant du compte dans Seerr.</param>
+/// <param name="Permissions">Droits du compte, champ <c>permissions</c> de Seerr.</param>
+public sealed record SeerrAccount(int Id, int Permissions);
 
 /// <summary>
 /// Un serveur Sonarr ou Radarr déclaré dans Seerr.

@@ -9,7 +9,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using MediaBrowser.Common.Net;
 using Microsoft.Extensions.Logging;
 
 namespace JellyfinCarouselPlugin.Services;
@@ -24,6 +23,9 @@ public enum SeerrFailure
 
     /// <summary>Seerr ne répond pas, ou pas en JSON — un proxy qui renvoie sa propre page, par exemple.</summary>
     Offline,
+
+    /// <summary>L'adresse répond par une redirection, que la clé d'API ne suit jamais.</summary>
+    Redirected,
 
     /// <summary>Seerr refuse la clé d'API.</summary>
     Unauthorized,
@@ -92,7 +94,7 @@ public sealed class SeerrClient
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<SeerrClient> _logger;
-    private readonly ConcurrentDictionary<Guid, (int? Id, DateTime At)> _users = new();
+    private readonly ConcurrentDictionary<string, (SeerrAccount? Account, DateTime At)> _users = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, (string State, DateTime At)> _states = new(StringComparer.Ordinal);
     private readonly BoundedCache<string?> _overviews = new(OverviewLifetime, OverviewCapacity);
     private readonly OfflineMemory _offline = new(OfflineLifetime);
@@ -126,7 +128,7 @@ public sealed class SeerrClient
         int tmdbId,
         CancellationToken cancellationToken)
     {
-        var key = StateKey(mediaType, tmdbId);
+        var key = StateKey(baseUrl, mediaType, tmdbId);
 
         if (_states.TryGetValue(key, out var cached) && DateTime.UtcNow - cached.At < StateLifetime)
         {
@@ -198,7 +200,7 @@ public sealed class SeerrClient
         string? language,
         CancellationToken cancellationToken)
     {
-        var key = StateKey(mediaType, tmdbId) + "|" + (language ?? string.Empty);
+        var key = StateKey(baseUrl, mediaType, tmdbId) + "|" + (language ?? string.Empty);
 
         if (_overviews.TryGet(key, DateTime.UtcNow, out var cached))
         {
@@ -257,7 +259,7 @@ public sealed class SeerrClient
         SeerrChoice? choice,
         CancellationToken cancellationToken)
     {
-        var (seerrUserId, lookupFailure) = await FindUserAsync(baseUrl, apiKey, jellyfinUserId, cancellationToken)
+        var (account, lookupFailure) = await FindUserAsync(baseUrl, apiKey, jellyfinUserId, cancellationToken)
             .ConfigureAwait(false);
 
         if (lookupFailure != SeerrFailure.None)
@@ -265,10 +267,12 @@ public sealed class SeerrClient
             return SeerrOutcome.Fail(lookupFailure);
         }
 
-        if (seerrUserId is null)
+        if (account is null)
         {
             return SeerrOutcome.Fail(SeerrFailure.UserNotFound);
         }
+
+        var seerrUserId = account.Id;
 
         var (status, body) = await SendAsync(
             HttpMethod.Post,
@@ -278,7 +282,7 @@ public sealed class SeerrClient
             SeerrRules.BuildRequestBody(mediaType, tmdbId, seasons, choice),
             cancellationToken).ConfigureAwait(false);
 
-        var key = StateKey(mediaType, tmdbId);
+        var key = StateKey(baseUrl, mediaType, tmdbId);
         _states.TryRemove(key, out _);
 
         // Le titre a été demandé entre-temps, par ce compte ou un autre : ce n'est pas un
@@ -354,7 +358,7 @@ public sealed class SeerrClient
         try
         {
             var seasons = SeerrRules.ReadSeasons(body!, settings.SpecialEpisodes);
-            _states[StateKey(SeerrRules.Tv, tmdbId)] = (SeerrRules.ReadState(body!, SeerrRules.Tv, settings.SpecialEpisodes), DateTime.UtcNow);
+            _states[StateKey(baseUrl, SeerrRules.Tv, tmdbId)] = (SeerrRules.ReadState(body!, SeerrRules.Tv, settings.SpecialEpisodes), DateTime.UtcNow);
             return (new SeerrSeasonChoice(settings.PartialRequests, seasons), SeerrFailure.None);
         }
         catch (JsonException)
@@ -443,6 +447,36 @@ public sealed class SeerrClient
     }
 
     /// <summary>
+    /// Indique si le compte Seerr lié à un compte Jellyfin peut choisir le serveur, le profil et le dossier.
+    /// </summary>
+    /// <remarks>
+    /// Seerr ignore ces choix sans le droit avancé (voir <see cref="SeerrRules.CanChooseDestination"/>) :
+    /// les proposer à qui ne l'a pas ferait croire à une destination qui ne sera pas suivie.
+    /// </remarks>
+    /// <param name="baseUrl">Adresse de Seerr.</param>
+    /// <param name="apiKey">Clé d'API de Seerr.</param>
+    /// <param name="jellyfinUserId">Compte Jellyfin de l'appelant.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <returns>Vrai si le choix sera suivi, sinon la raison : compte non lié, ou Seerr en échec.</returns>
+    public async Task<(bool Allowed, SeerrFailure Failure)> CanChooseDestinationAsync(
+        string baseUrl,
+        string apiKey,
+        Guid jellyfinUserId,
+        CancellationToken cancellationToken)
+    {
+        var (account, failure) = await FindUserAsync(baseUrl, apiKey, jellyfinUserId, cancellationToken).ConfigureAwait(false);
+
+        if (failure != SeerrFailure.None)
+        {
+            return (false, failure);
+        }
+
+        return account is null
+            ? (false, SeerrFailure.UserNotFound)
+            : (SeerrRules.CanChooseDestination(account.Permissions), SeerrFailure.None);
+    }
+
+    /// <summary>
     /// Vérifie qu'une adresse et une clé permettent de parler à Seerr.
     /// </summary>
     /// <param name="baseUrl">Adresse à vérifier.</param>
@@ -462,16 +496,18 @@ public sealed class SeerrClient
         return Classify(status, body);
     }
 
-    private async Task<(int? Id, SeerrFailure Failure)> FindUserAsync(
+    private async Task<(SeerrAccount? Account, SeerrFailure Failure)> FindUserAsync(
         string baseUrl,
         string apiKey,
         Guid jellyfinUserId,
         CancellationToken cancellationToken)
     {
-        if (_users.TryGetValue(jellyfinUserId, out var cached)
-            && DateTime.UtcNow - cached.At < (cached.Id.HasValue ? UserHit : UserMiss))
+        var userKey = baseUrl + "|" + jellyfinUserId.ToString("N", CultureInfo.InvariantCulture);
+
+        if (_users.TryGetValue(userKey, out var cached)
+            && DateTime.UtcNow - cached.At < (cached.Account is not null ? UserHit : UserMiss))
         {
-            return (cached.Id, SeerrFailure.None);
+            return (cached.Account, SeerrFailure.None);
         }
 
         var (status, body) = await SendAsync(
@@ -488,25 +524,25 @@ public sealed class SeerrClient
             return (null, failure);
         }
 
-        int? id;
+        SeerrAccount? account;
         try
         {
-            id = SeerrRules.FindSeerrUserId(body!, jellyfinUserId);
+            account = SeerrRules.FindSeerrAccount(body!, jellyfinUserId);
         }
         catch (JsonException)
         {
             return (null, SeerrFailure.Offline);
         }
 
-        if (id is null)
+        if (account is null)
         {
             _logger.LogInformation(
                 "Aucun compte Seerr n'est lié au compte Jellyfin {UserId} : importez-le depuis Seerr.",
                 jellyfinUserId);
         }
 
-        _users[jellyfinUserId] = (id, DateTime.UtcNow);
-        return (id, SeerrFailure.None);
+        _users[userKey] = (account, DateTime.UtcNow);
+        return (account, SeerrFailure.None);
     }
 
     // Demandes partielles et épisodes spéciaux, lus comme le fait Jellyfin Enhanced. Faute de
@@ -576,6 +612,14 @@ public sealed class SeerrClient
 
         var code = (int)status.Value;
 
+        // Le client ne suit pas les redirections : le plus souvent http au lieu de https, ou un
+        // proxy qui renvoie vers sa page de connexion.
+        if (code >= 300 && code < 400)
+        {
+            _logger.LogWarning("Seerr répond par une redirection ({Status}) : corrigez l'adresse dans les réglages.", code);
+            return SeerrFailure.Redirected;
+        }
+
         if (code >= 500)
         {
             return SeerrFailure.Offline;
@@ -599,7 +643,7 @@ public sealed class SeerrClient
         string? jsonBody,
         CancellationToken cancellationToken)
     {
-        var client = _httpClientFactory.CreateClient(NamedClient.Default);
+        var client = _httpClientFactory.CreateClient(SeerrHttp.ClientName);
 
         using var request = new HttpRequestMessage(method, url);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -639,6 +683,8 @@ public sealed class SeerrClient
         }
     }
 
-    private static string StateKey(string mediaType, int tmdbId)
-        => mediaType + ":" + tmdbId.ToString(CultureInfo.InvariantCulture);
+    // L'adresse fait partie de toutes les clés : l'administrateur qui change de Seerr ne doit pas
+    // retrouver les comptes, les états ni les synopsis de l'ancien.
+    private static string StateKey(string baseUrl, string mediaType, int tmdbId)
+        => baseUrl + "|" + mediaType + ":" + tmdbId.ToString(CultureInfo.InvariantCulture);
 }

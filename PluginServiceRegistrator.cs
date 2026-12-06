@@ -33,6 +33,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // compte : elles vivent en mémoire, donc le service doit être unique.
         serviceCollection.AddSingleton<UserPreferenceStore>();
 
+        // Le client HTTP de Seerr ne suit pas les redirections : la clé d'API n'a pas à les suivre.
+        serviceCollection.AddHttpClient(SeerrHttp.ClientName).ConfigurePrimaryHttpMessageHandler(SeerrHttp.CreateHandler);
+
         // Garde en mémoire l'association des comptes et l'état des titres : un singleton.
         serviceCollection.AddSingleton<SeerrClient>();
 
