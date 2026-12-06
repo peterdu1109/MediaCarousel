@@ -3652,7 +3652,10 @@
      * sans ajout récent) n'est gardée que EMPTY_LIST_TTL : le serveur peut être en train de
      * la calculer, mais la redemander à chaque reconstruction de l'accueil coûtait une
      * requête de plus à chaque visite. Un rendu qui ne pose rien les oublie (voir
-     * noteRenderOutcome) : le réessai de render() les redemande.
+     * noteRenderOutcome) : le réessai de render() les redemande. Il oublie de même une réponse
+     * vide de /Items (marque `forget`, durée de vie inchangée) : bibliothèque en cours d'analyse
+     * ou compte neuf, tout est vide au premier essai et les réessais ne devaient pas rester
+     * sourds cinq minutes. Une réponse non vide n'est jamais touchée.
      */
     function loadCached(path, params) {
         // Le compte fait partie de la clé : ces listes sont filtrées pour chaque appelant.
@@ -3666,8 +3669,10 @@
         }
 
         return loadList(path, params).then(function (value) {
-            if (value.length || (path === 'Items' && !value.failed)) {
+            if (value.length) {
                 cache[key] = { time: now, value: value };
+            } else if (path === 'Items' && !value.failed) {
+                cache[key] = { time: now, value: value, forget: true };
             } else if (!value.failed && path.indexOf('MediaCarousel/') === 0) {
                 cache[key] = { time: now, value: value, ttl: EMPTY_LIST_TTL };
             }
@@ -4929,9 +4934,9 @@
             return;
         }
 
-        // Rien de posé : les listes vides mémorisées sont redemandées au prochain essai.
+        // Rien de posé : les listes vides mémorisées (plugin ou /Items) sont redemandées au prochain essai.
         Object.keys(cache).forEach(function (key) {
-            if (cache[key].ttl) {
+            if (cache[key].ttl || cache[key].forget) {
                 delete cache[key];
             }
         });

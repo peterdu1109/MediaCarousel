@@ -3316,6 +3316,38 @@ await listePanne.waitForFunction(() => document.querySelectorAll('.mc-row').leng
 const panneApres = await appelsRetour(listePanne);
 await listePanne.close();
 
+// Point D2 : tout est vide au premier essai (bibliotheque en analyse, compte neuf). Le rendu ne pose
+// aucune rangee : la reponse vide de /Items ne doit pas rester sourde cinq minutes, le reessai la redemande.
+const appelsItems = (vue) => vue.evaluate(() => window.__calls.filter(c => c.startsWith('Items?')).length);
+const itemsVide = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+itemsVide.on('pageerror', e => errors.push('pageerror(D2): ' + e.message));
+await itemsVide.clock.install();
+await itemsVide.goto('file://' + path.join(here, 'home.html'));
+await itemsVide.evaluate(stub);
+await itemsVide.evaluate(() => {
+  const repondre = window.ApiClient.getJSON;
+  window.__toutVide = true;
+  window.ApiClient.getJSON = (url) => {
+    if (window.__toutVide && !url.includes('ClientOptions')) {
+      window.__calls.push(url);
+      return Promise.resolve({ Items: [] });
+    }
+    return repondre(url);
+  };
+});
+await itemsVide.evaluate(script);
+await itemsVide.clock.runFor(1500);
+const itemsPremier = await itemsVide.evaluate(() => ({
+  items: window.__calls.filter(c => c.startsWith('Items?')).length,
+  rangees: document.querySelectorAll('.mc-row').length
+}));
+// Au-dela du delai de reessai (2 s), bien en deca des cinq minutes du cache.
+await itemsVide.clock.fastForward(3000);
+await itemsVide.evaluate(() => { document.body.appendChild(document.createElement('div')); });
+await itemsVide.clock.runFor(1000);
+const itemsReessai = await appelsItems(itemsVide);
+await itemsVide.close();
+
 
 // Point 36 : le dernier titre vu est un episode, trois bibliotheques : sa serie se lit en UNE requete.
 const troisBibs = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -4149,6 +4181,10 @@ check('LOT B 37: liste vide du plugin redemandee apres 45 s',
   videApresExpiration === 2, { videApresExpiration });
 check('LOT B 37: une panne du plugin n est pas gardee (redemandee a la reconstruction)',
   panneAvant === 1 && panneApres === 2, { panneAvant, panneApres });
+check('LOT D 2: /Items vide, rendu sans rangee : le premier essai a bien interroge /Items',
+  itemsPremier.items >= 1 && itemsPremier.rangees === 0, itemsPremier);
+check('LOT D 2: /Items vide, rendu sans rangee : le reessai redemande /Items',
+  itemsReessai > itemsPremier.items, { premier: itemsPremier.items, reessai: itemsReessai });
 check('LOT B 36: la serie du dernier episode vu se lit en une requete Ids=, sans ParentId, malgre 3 bibliotheques',
   serieTroisBibs.appels === 1 && serieTroisBibs.parent === 0 && /Serie <Test>/.test(serieTroisBibs.titre || ''), serieTroisBibs);
 check('LOT B 33: panne des saisons : texte en rouge, bouton Demander grise',
