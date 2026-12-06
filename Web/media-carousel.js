@@ -3756,12 +3756,12 @@
     }
 
     /**
-     * Charge la série d'un épisode regardé, pour ses genres. Passe par la même restriction de
-     * bibliothèques que les autres requêtes : une série hors des bibliothèques autorisées ne
-     * sert pas de point de départ.
+     * Charge la série d'un épisode regardé, pour ses genres. Une seule requête, sans
+     * `ParentId` : l'épisode vient déjà d'une bibliothèque autorisée (loadLastWatched), et
+     * sa série est dans la même. Une requête par bibliothèque n'y ajoutait que du bruit.
      */
     function loadSeriesSeed(seriesId) {
-        return loadScopedItems({
+        return loadCached('Items', {
             UserId: window.ApiClient.getCurrentUserId(),
             Ids: seriesId,
             Recursive: true,

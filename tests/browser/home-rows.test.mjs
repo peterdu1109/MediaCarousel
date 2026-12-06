@@ -3307,6 +3307,25 @@ const panneApres = await appelsRetour(listePanne);
 await listePanne.close();
 
 
+// Point 36 : le dernier titre vu est un episode, trois bibliotheques : sa serie se lit en UNE requete.
+const troisBibs = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+troisBibs.on('pageerror', e => errors.push('pageerror(lot B 3 bibliotheques): ' + e.message));
+await troisBibs.addInitScript(() => { window.__seedEpisode = true; window.__libraryIds = ['libA', 'libB', 'libC']; });
+await troisBibs.goto('file://' + path.join(here, 'home.html'));
+await troisBibs.evaluate(stub);
+await troisBibs.evaluate(script);
+await troisBibs.waitForFunction(() => document.querySelectorAll('.mc-row').length === 10, { timeout: 8000 });
+const serieTroisBibs = await troisBibs.evaluate(() => {
+  const appels = window.__calls.filter(c => c.startsWith('Items?') && /[?&]Ids=ser1(&|$)/.test(c));
+  return {
+    appels: appels.length,
+    parent: appels.filter(c => c.includes('ParentId=')).length,
+    titre: Array.from(document.querySelectorAll('.mc-row .sectionTitle-cards')).map(t => t.textContent)
+      .find(t => t.indexOf('Parce que') === 0)
+  };
+});
+await troisBibs.close();
+
 await browser.close();
 
 let failed = 0;
@@ -4060,6 +4079,8 @@ check('LOT B 37: liste vide du plugin redemandee apres 45 s',
   videApresExpiration === 2, { videApresExpiration });
 check('LOT B 37: une panne du plugin n est pas gardee (redemandee a la reconstruction)',
   panneAvant === 1 && panneApres === 2, { panneAvant, panneApres });
+check('LOT B 36: la serie du dernier episode vu se lit en une requete Ids=, sans ParentId, malgre 3 bibliotheques',
+  serieTroisBibs.appels === 1 && serieTroisBibs.parent === 0 && /Serie <Test>/.test(serieTroisBibs.titre || ''), serieTroisBibs);
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');
