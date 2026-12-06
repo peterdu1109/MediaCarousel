@@ -2986,7 +2986,8 @@ const listeAvant = await tvListe.evaluate(() => ({
   boutons: document.querySelectorAll('.mc-seerr-choice').length,
   natifCache: getComputedStyle(document.querySelector('.mc-seerr-server')).display === 'none',
   texte: document.querySelector('.mc-seerr-field .mc-seerr-choice').textContent,
-  listeOuverte: !!document.querySelector('.mc-seerr-choices:not([hidden])')
+  listeOuverte: !!document.querySelector('.mc-seerr-choices:not([hidden])'),
+  focus: document.activeElement.className
 }));
 await tvListe.click('.mc-seerr-field .mc-seerr-choice');
 await tvListe.waitForSelector('.mc-seerr-choices:not([hidden]) .mc-seerr-opt');
@@ -4264,6 +4265,8 @@ check('EN-TETE: au tactile, toujours visible', boutonTactile > 0.5, boutonTactil
 check('D11: la roue des reglages est une icone dessinee, pas un emoji', prefs.roueSvg && !prefs.roueEmoji, { svg: prefs.roueSvg, emoji: prefs.roueEmoji });
 check('TV LISTE: le serveur, le profil et le dossier ont une liste a nous ; la liste native est cachee',
   listeAvant.boutons === 3 && listeAvant.natifCache && listeAvant.texte === 'Radarr' && !listeAvant.listeOuverte, listeAvant);
+check('TV LISTE: a l ouverture, le focus va a la premiere liste du serveur, pas a Demander',
+  listeAvant.focus.indexOf('mc-seerr-choice') !== -1 && listeAvant.focus.indexOf('mc-seerr-send') === -1, listeAvant.focus);
 check('TV LISTE: OK deplie la liste (toutes les options, la courante marquee, fond sombre)',
   listeOuverte.options.join('|') === 'Radarr|Radarr 4K' && listeOuverte.choisie.join('|') === 'true|false'
   && listeOuverte.fond !== 'rgba(0, 0, 0, 0)' && listeOuverte.fond !== 'rgb(255, 255, 255)', listeOuverte);

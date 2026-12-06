@@ -2220,7 +2220,7 @@
     /** Premier contrôle visible et actif de la fenêtre, pour le clavier et la télécommande. */
     function focusFirst(backdrop) {
         var candidates = backdrop.querySelectorAll('.mc-seerr-overview[tabindex], .mc-seerr-body input:not([disabled]),'
-            + ' .mc-seerr-body select, .mc-seerr-link, .mc-seerr-send:not([disabled]), .mc-seerr-cancel');
+            + ' .mc-seerr-body select, .mc-seerr-body .mc-seerr-choice, .mc-seerr-link, .mc-seerr-send:not([disabled]), .mc-seerr-cancel');
 
         for (var i = 0; i < candidates.length; i++) {
             if (candidates[i].offsetParent !== null) {
