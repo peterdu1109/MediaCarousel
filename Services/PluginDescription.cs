@@ -9,7 +9,7 @@ namespace JellyfinCarouselPlugin.Services;
 /// Jellyfin affiche <c>Plugin.Description</c> sur la fiche d'une extension chargée. Avant le
 /// redémarrage qui suit une installation, et dans le catalogue, il montre la description du
 /// dépôt : un fichier fixe, lu tel quel par tous les serveurs, qui porte donc les deux langues
-/// (<c>repository-12.json</c>) et doit dire la même chose que ces deux textes.
+/// (<c>manifest.json</c>) et doit dire la même chose que ces deux textes.
 /// </remarks>
 public static class PluginDescription
 {
