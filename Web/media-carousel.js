@@ -43,6 +43,9 @@
     // Durée de mémoire d'une liste vide du plugin : assez pour une reconstruction de l'accueil,
     // assez court pour qu'un ajout récent apparaisse vite.
     var EMPTY_LIST_TTL = 45 * 1000;
+    // OK maintenu à la télécommande : voir isRepeatedEnter et isOpeningEnter.
+    var ENTER_REPEAT_MS = 400;
+    var TV_OPEN_GRACE_MS = 600;
 
     var cache = {};
     var HOME_CONTAINER_CLASS = 'homeSectionsContainer';
@@ -2465,6 +2468,7 @@
     }
 
     function wireRequestDialog(backdrop, button, mediaType, tmdbId, name) {
+        backdrop.mcOpenedAt = Date.now();
         keepFocusInside(backdrop);
 
         backdrop.addEventListener('click', function (event) {
@@ -2504,6 +2508,12 @@
                 }
 
                 closeSeasonDialog();
+                return;
+            }
+
+            // Annuler/Fermer/Demander et la case : un OK maintenu n'agit qu'une fois, et pas dans la
+            // foulée de l'appui qui a ouvert la fenêtre.
+            if (swallowEnter(event, backdrop)) {
                 return;
             }
 
@@ -2814,6 +2824,62 @@
         }
     }
 
+    // Dernier Entrée vu : sa cible, son heure, et le verdict rendu pour CET évènement (voir isRepeatedEnter).
+    var lastEnter = { event: null, target: null, at: 0, repeated: false };
+
+    /**
+     * Vrai si cet Entrée n'est que la suite d'un OK maintenu. Mesuré sur une Freebox Pop (WebView
+     * Android 156, `input keyevent --longpress KEYCODE_DPAD_CENTER`) : le maintien envoie DEUX keydown
+     * Entrée dont aucun n'a `repeat` à vrai. `event.repeat` ne suffit donc pas : est aussi répété
+     * un Entrée reçu moins de ENTER_REPEAT_MS après un autre sur la MÊME cible. Le verdict est
+     * mémorisé par évènement, pour que plusieurs écouteurs (fenêtre, case) en rendent le même ;
+     * l'heure se met à jour même quand l'Entrée est ignoré, si bien qu'un maintien long reste ignoré.
+     */
+    function isRepeatedEnter(event) {
+        if (lastEnter.event === event) {
+            return lastEnter.repeated;
+        }
+
+        var now = Date.now();
+        var gap = now - lastEnter.at;
+        var repeated = !!event.repeat
+            || (lastEnter.target === event.target && gap >= 0 && gap < ENTER_REPEAT_MS);
+
+        lastEnter = { event: event, target: event.target, at: now, repeated: repeated };
+
+        return repeated;
+    }
+
+    /**
+     * Vrai si, à la télécommande, cet Entrée tombe dans les TV_OPEN_GRACE_MS qui suivent l'ouverture
+     * de la fenêtre : c'est l'appui qui l'a ouverte, maintenu, et il arrive sur son premier bouton
+     * (Annuler), qui la fermerait aussitôt.
+     */
+    function isOpeningEnter(event, backdrop) {
+        return event.keyCode === 13 && !!backdrop.mcOpenedAt && layoutCardClass() === ' show-focus'
+            && Date.now() - backdrop.mcOpenedAt < TV_OPEN_GRACE_MS;
+    }
+
+    /**
+     * Écarte l'Entrée d'un OK maintenu avant qu'il n'agisse sur un bouton ou une case de la fenêtre.
+     * `preventDefault` retire au bouton son clic natif. Renvoie vrai quand l'évènement est écarté.
+     */
+    function swallowEnter(event, backdrop) {
+        if (event.keyCode !== 13) {
+            return false;
+        }
+
+        // Les deux sont évalués : l'heure de cet Entrée doit être retenue même dans la période d'ouverture.
+        var repeated = isRepeatedEnter(event);
+
+        if (repeated || isOpeningEnter(event, backdrop)) {
+            event.preventDefault();
+            return true;
+        }
+
+        return false;
+    }
+
     /**
      * OK de la télécommande sur une case à cocher : la coche, comme les cases de Jellyfin.
      * Un navigateur ne coche qu'à la barre d'espace ; la télécommande n'envoie qu'Entrée.
@@ -2822,7 +2888,8 @@
         var target = event.target;
 
         // OK maintenu : seul l'appui initial agit, sinon la case clignotait à chaque répétition.
-        if (event.keyCode === 13 && !event.repeat && target.tagName === 'INPUT' && target.type === 'checkbox') {
+        if (event.keyCode === 13 && target.tagName === 'INPUT' && target.type === 'checkbox'
+            && !isRepeatedEnter(event)) {
             event.preventDefault();
             target.click();
         }
@@ -2962,9 +3029,10 @@
         section.addEventListener('keydown', function (event) {
             var card = event.target;
 
-            // OK maintenu : seul l'appui initial agit, sinon chaque répétition rouvre la fenêtre.
-            if (event.repeat || event.keyCode !== 13 || !card.classList || !card.classList.contains('focusable')
-                || !card.classList.contains('card')) {
+            // OK maintenu : seul l'appui initial agit, sinon chaque répétition rouvre la fenêtre
+            // (la WebView d'une box n'y met pas toujours `repeat` : voir isRepeatedEnter).
+            if (event.keyCode !== 13 || !card.classList || !card.classList.contains('focusable')
+                || !card.classList.contains('card') || isRepeatedEnter(event)) {
                 return;
             }
 
@@ -4363,6 +4431,7 @@
         markDialogInHistory(backdrop);
         // Sans ce garde, Haut depuis la première case envoie le focus derrière le panneau (tvfocus.js).
         keepFocusInside(backdrop);
+        backdrop.mcOpenedAt = Date.now();
 
         wirePreferences(backdrop, order);
         wirePrefsKeys(backdrop);
@@ -4602,6 +4671,11 @@
             if (isCloseKey(event)) {
                 event.preventDefault();
                 closePreferences();
+                return;
+            }
+
+            // Fermer/Enregistrer et les cases : voir wireRequestDialog.
+            if (swallowEnter(event, backdrop)) {
                 return;
             }
 

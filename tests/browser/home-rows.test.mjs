@@ -2510,6 +2510,7 @@ const tvCadres = await tvPrefs.evaluate(() => {
   document.querySelector('.mc-prefs input[type=checkbox]').focus();
   return res;
 });
+await tvPrefs.waitForTimeout(650); // l'appui qui a ouvert la fenetre n'est plus maintenu (voir isOpeningEnter)
 const okCase = await touche(tvPrefs, 13, 'Enter');
 const caseApres = await tvPrefs.evaluate(() => document.activeElement.checked);
 const retourPanneau = await touche(tvPrefs, 10009, '');
@@ -2577,6 +2578,7 @@ await tvNav.keyboard.press('ArrowLeft');
 const gaucheIdx = await tvNav.evaluate(() => Array.from(document.querySelectorAll('.mc-prefs-swatch')).indexOf(document.activeElement));
 // OK sur une pastille la choisit ; Gauche/Droite sur le curseur changent sa valeur sans quitter le champ.
 await tvNav.focus('.mc-prefs-swatch:nth-of-type(2)');
+await tvNav.waitForTimeout(650);
 await tvNav.keyboard.press('Enter');
 const pastille = await tvNav.evaluate(() => {
   const p = document.activeElement;
@@ -2602,6 +2604,7 @@ await tvNav.keyboard.press('ArrowDown');
 const basBout = await arret();
 // Enregistrer envoie la couleur choisie a la telecommande.
 await tvNav.focus('.mc-prefs-save');
+await tvNav.waitForTimeout(650); // l'appui qui a ouvert la fenetre n'est plus maintenu (voir isOpeningEnter)
 await tvNav.keyboard.press('Enter');
 await tvNav.waitForFunction(() => (window.__ajax || []).length === 1, { timeout: 4000 });
 const envoye = await tvNav.evaluate(() => window.__ajax[0].body);
@@ -2659,6 +2662,7 @@ const okAbsent = await touche(tvSeerr, 13, 'Enter');
 // Une serie s'ouvre en deux etapes a la telecommande : le synopsis, puis les saisons.
 await tvSeerr.waitForSelector('.mc-seerr-next');
 await tvSeerr.focus('.mc-seerr-next');
+await tvSeerr.waitForTimeout(650); // l'appui qui a ouvert la fenetre n'est plus maintenu (voir isOpeningEnter)
 await tvSeerr.keyboard.press('Enter');
 await tvSeerr.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
 await tvSeerr.focus('.mc-seerr-pick');
@@ -2679,6 +2683,7 @@ const tvTailles = await tvSeerr.evaluate(() => {
     css: document.getElementById('mc-styles').textContent
   };
 });
+await tvSeerr.waitForTimeout(650); // l'appui qui a ouvert la fenetre n'est plus maintenu (voir isOpeningEnter)
 await touche(tvSeerr, 13, 'Enter');
 const saisonCochee = await tvSeerr.evaluate(() => document.activeElement.checked);
 const retourSeerr = await touche(tvSeerr, 10009, '');
@@ -2711,7 +2716,7 @@ const reperage = () => {
 };
 await tvEntiere.evaluate(reperage);
 await tvEntiere.evaluate(() => window.__okCarte(true));
-await tvEntiere.waitForTimeout(300);
+await tvEntiere.waitForTimeout(500); // plus de 400 ms : le nouvel appui n est plus pris pour la suite du maintien
 const toucheRepetee = await tvEntiere.evaluate(() => ({
   fenetres: document.querySelectorAll('.mc-seerr-backdrop').length,
   appels: window.__appels.filter(a => a.route === 'MediaCarousel/Seerr/Seasons').length
@@ -2719,6 +2724,7 @@ const toucheRepetee = await tvEntiere.evaluate(() => ({
 await tvEntiere.evaluate(() => window.__okCarte(false));
 await tvEntiere.waitForSelector('.mc-seerr-next');
 await tvEntiere.focus('.mc-seerr-next');
+await tvEntiere.waitForTimeout(650); // l'appui qui a ouvert la fenetre n'est plus maintenu (voir isOpeningEnter)
 await tvEntiere.keyboard.press('Enter');
 await tvEntiere.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
 await tvEntiere.waitForTimeout(300);
@@ -2774,7 +2780,7 @@ const etapeSerie = await (async () => {
   await tvFiche.evaluate(() => document.querySelector('.mc-seerr[data-tmdb="66732"]').closest('.card').focus());
   await touche(tvFiche, 13, 'Enter');
   await tvFiche.waitForSelector('.mc-seerr-next', { timeout: 4000 });
-  await tvFiche.waitForTimeout(500);
+  await tvFiche.waitForTimeout(700);
   const premiere = await tvFiche.evaluate(() => ({ synopsis: document.querySelector('.mc-seerr-overview').textContent, envoyer: !!document.querySelector('.mc-seerr-send') }));
   await tvFiche.focus('.mc-seerr-next');
   await tvFiche.keyboard.press('Enter');
@@ -2795,6 +2801,7 @@ const envoiFilm = await (async () => {
   await tvFiche.waitForSelector('.mc-seerr-next', { timeout: 4000 });
   const avant = await tvFiche.evaluate(() => window.__appels.filter(a => a.route === 'MediaCarousel/Seerr/Request').length);
   await tvFiche.focus('.mc-seerr-next');
+  await tvFiche.waitForTimeout(650);
   await tvFiche.keyboard.press('Enter');
   await tvFiche.waitForTimeout(600);
   return tvFiche.evaluate((n) => ({
@@ -2933,6 +2940,7 @@ await tvListe.evaluate(() => document.querySelector('.mc-seerr[data-tmdb="27205"
 await touche(tvListe, 13, 'Enter');
 await tvListe.waitForSelector('.mc-seerr-next');
 await tvListe.focus('.mc-seerr-next');
+await tvListe.waitForTimeout(650);
 await tvListe.keyboard.press('Enter');
 await tvListe.waitForSelector('.mc-seerr-choice');
 await tvListe.waitForTimeout(400);
@@ -3108,7 +3116,7 @@ const lotAOuverture = await lotA.evaluate(() => {
   return document.activeElement.className;
 });
 await lotA.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
-await lotA.waitForTimeout(300);
+await lotA.waitForTimeout(650);
 const lotAApres = await lotA.evaluate(() => document.activeElement.className);
 const lotAVerrouillees = await lotA.evaluate(() => {
   const lignes = Array.from(document.querySelectorAll('.mc-seerr-season-locked'));
@@ -3122,8 +3130,10 @@ const lotAVerrouOk = await lotA.evaluate(() => document.querySelectorAll('.mc-se
 await lotA.focus('.mc-seerr-pick[value="3"]');
 await toucheRep(lotA, 13, 'Enter', true);
 const lotARepete1 = await lotA.evaluate(() => document.querySelector('.mc-seerr-pick[value="3"]').checked);
+await lotA.waitForTimeout(450); // au-dela de ENTER_REPEAT_MS : un appui franc, pas la suite du maintien
 await toucheRep(lotA, 13, 'Enter', false);
 const lotACoche = await lotA.evaluate(() => document.querySelector('.mc-seerr-pick[value="3"]').checked);
+await lotA.waitForTimeout(450);
 await toucheRep(lotA, 13, 'Enter', true);
 const lotARepete2 = await lotA.evaluate(() => document.querySelector('.mc-seerr-pick[value="3"]').checked);
 const lotAEnvoi = await lotA.evaluate(() => {
@@ -3367,6 +3377,78 @@ const serieTroisBibs = await troisBibs.evaluate(() => {
   };
 });
 await troisBibs.close();
+
+// Point D1 : OK maintenu sur la Freebox Pop (WebView Android 156) = DEUX keydown Entree dont aucun n'a
+// `repeat` (mesure : `Enter,Enter`). Une meme cible touchee deux fois en moins de 400 ms ne agit qu'une
+// fois ; et a la telecommande, un Entree dans les 600 ms qui suivent l'ouverture d'une fenetre est ignore
+// (c'est l'appui qui l'a ouverte, maintenu, et il arrive sur Annuler/Fermer).
+const tvMaintenu = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+tvMaintenu.on('pageerror', e => errors.push('pageerror(D1 tv): ' + e.message));
+await enTv(tvMaintenu);
+await tvMaintenu.addInitScript(() => { window.__allowPrefs = true; });
+await tvMaintenu.goto('file://' + path.join(here, 'home.html'));
+await tvMaintenu.evaluate(() => document.documentElement.classList.add('layout-tv'));
+await tvMaintenu.evaluate(stub);
+await tvMaintenu.evaluate(script);
+await tvMaintenu.waitForSelector('.mc-ranked');
+await tvMaintenu.waitForSelector('.mc-prefs-tile');
+// Cartes : deux Entree non marques a 50 ms n'ouvrent qu'une fois.
+await tvMaintenu.evaluate(() => document.querySelector('.mc-ranked').focus());
+await toucheRep(tvMaintenu, 13, 'Enter', false);
+await tvMaintenu.waitForTimeout(50);
+await toucheRep(tvMaintenu, 13, 'Enter', false);
+await tvMaintenu.waitForTimeout(100);
+const maintenuCarte = await tvMaintenu.evaluate(() => window.__routes.length);
+// Panneau « Mes rangees » : ouvert a la telecommande, on attend la fin de la periode d'ouverture.
+await tvMaintenu.focus('.mc-prefs-tile');
+await tvMaintenu.keyboard.press('Enter');
+await tvMaintenu.waitForSelector('.mc-prefs');
+await tvMaintenu.waitForTimeout(700);
+// Case : deux Entree a 50 ms = une bascule ; deux a 700 ms = deux bascules.
+await tvMaintenu.evaluate(() => {
+  const c = document.querySelector('.mc-prefs input[type=checkbox]:not([disabled])');
+  window.__bascules = 0;
+  c.addEventListener('click', () => { window.__bascules++; });
+  c.focus();
+});
+await toucheRep(tvMaintenu, 13, 'Enter', false);
+await tvMaintenu.waitForTimeout(50);
+await toucheRep(tvMaintenu, 13, 'Enter', false);
+const maintenuProche = await tvMaintenu.evaluate(() => window.__bascules);
+await tvMaintenu.waitForTimeout(700);
+await toucheRep(tvMaintenu, 13, 'Enter', false);
+await tvMaintenu.waitForTimeout(700);
+await toucheRep(tvMaintenu, 13, 'Enter', false);
+const maintenuEspace = (await tvMaintenu.evaluate(() => window.__bascules)) - maintenuProche;
+// Fermer, passee l'ouverture, ferme le panneau.
+await tvMaintenu.focus('.mc-prefs-close');
+await tvMaintenu.keyboard.press('Enter');
+await tvMaintenu.waitForTimeout(150);
+const maintenuPanneauFerme = await tvMaintenu.evaluate(() => document.querySelectorAll('.mc-prefs-backdrop').length);
+// Rouvert : un Entree 100 ms apres l'ouverture ne le ferme pas (appui maintenu, trusted : clic natif).
+await tvMaintenu.focus('.mc-prefs-tile');
+await tvMaintenu.keyboard.press('Enter');
+await tvMaintenu.waitForSelector('.mc-prefs');
+await tvMaintenu.waitForTimeout(100);
+await tvMaintenu.focus('.mc-prefs-close');
+await tvMaintenu.keyboard.press('Enter');
+await tvMaintenu.waitForTimeout(150);
+const maintenuPanneauOuvert = await tvMaintenu.evaluate(() => document.querySelectorAll('.mc-prefs-backdrop').length);
+await tvMaintenu.close();
+
+// Fenetre de demande : le focus va sur Fermer des l'ouverture, un Entree non marque a 100 ms ne la ferme pas.
+const maintenuSeerr = await pageTvSeerr();
+await ouvrirFicheTv(maintenuSeerr);
+await maintenuSeerr.waitForSelector('.mc-seerr-backdrop');
+await maintenuSeerr.waitForTimeout(100);
+await maintenuSeerr.keyboard.press('Enter');
+await maintenuSeerr.waitForTimeout(300);
+const maintenuFenetreOuverte = await maintenuSeerr.evaluate(() => document.querySelectorAll('.mc-seerr-backdrop').length);
+await maintenuSeerr.waitForTimeout(500);
+await maintenuSeerr.keyboard.press('Enter');
+await maintenuSeerr.waitForTimeout(300);
+const maintenuFenetreFermee = await maintenuSeerr.evaluate(() => document.querySelectorAll('.mc-seerr-backdrop').length);
+await maintenuSeerr.close();
 
 // Point 32 : sous un accent rouge, plus de bleu ni d'indigo dans la fenetre des saisons.
 const accentSaisons = await pageSeerr({ __accentSeerr: '#EF4444' });
@@ -4185,6 +4267,16 @@ check('LOT D 2: /Items vide, rendu sans rangee : le premier essai a bien interro
   itemsPremier.items >= 1 && itemsPremier.rangees === 0, itemsPremier);
 check('LOT D 2: /Items vide, rendu sans rangee : le reessai redemande /Items',
   itemsReessai > itemsPremier.items, { premier: itemsPremier.items, reessai: itemsReessai });
+check('LOT D 1: TV, deux Entree non marques a 50 ms sur une carte : un seul lien ouvert',
+  maintenuCarte === 1, maintenuCarte);
+check('LOT D 1: TV, un Entree 100 ms apres l ouverture ne ferme pas le panneau (puis il se ferme normalement)',
+  maintenuPanneauOuvert === 1 && maintenuPanneauFerme === 0, { maintenuPanneauOuvert, maintenuPanneauFerme });
+check('LOT D 1: TV, deux Entree non marques a 50 ms sur la case : une seule bascule',
+  maintenuProche === 1, maintenuProche);
+check('LOT D 1: TV, deux Entree a 700 ms sur la case : deux bascules',
+  maintenuEspace === 2, maintenuEspace);
+check('LOT D 1: TV, un Entree 100 ms apres l ouverture de la fenetre de demande ne la ferme pas (puis elle se ferme normalement)',
+  maintenuFenetreOuverte === 1 && maintenuFenetreFermee === 0, { maintenuFenetreOuverte, maintenuFenetreFermee });
 check('LOT B 36: la serie du dernier episode vu se lit en une requete Ids=, sans ParentId, malgre 3 bibliotheques',
   serieTroisBibs.appels === 1 && serieTroisBibs.parent === 0 && /Serie <Test>/.test(serieTroisBibs.titre || ''), serieTroisBibs);
 check('LOT B 33: panne des saisons : texte en rouge, bouton Demander grise',
