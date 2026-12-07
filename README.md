@@ -1,5 +1,3 @@
-<h1 align="center">🎬 Media Carousel</h1>
-
 <p align="center">
   <img src="icon.png" alt="Media Carousel" width="480">
 </p>
