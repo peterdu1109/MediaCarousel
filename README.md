@@ -1,6 +1,10 @@
 <h1 align="center">🎬 Media Carousel</h1>
 
 <p align="center">
+  <img src="icon.png" alt="Media Carousel" width="480">
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpeterdu1109%2FMediaCarousel%2Fmain%2Fmanifest.json&query=%24%5B0%5D.versions%5B0%5D.version&label=version&color=blue&cacheSeconds=3600" alt="Version">
   <img src="https://img.shields.io/badge/.NET-10.0-purple" alt=".NET">
   <img src="https://img.shields.io/badge/Jellyfin-12.x-blueviolet" alt="Jellyfin">
