@@ -68,7 +68,7 @@ const stub = () => {
           AllowUserPreferences: window.__allowPrefs === true,
           RowOrder: window.__rowOrder,
           ManageNativeSections: window.__manageNatives === true,
-          LibraryIds: window.__libraryIds || [],
+          LibraryIds: window.__libraryIds,
           HideNativeSections: window.__hideNative === true,
           LocalRowTitle: 'Top 10 sur ce serveur', GlobalRowTitle: 'Top 10 mondial',
           GlobalSplit: window.__globalSplit === true,
@@ -1018,6 +1018,8 @@ const enregistre = await prefsPage.evaluate(() => {
 // Reinitialisation : le compte revient aux reglages du serveur.
 await prefsPage.waitForSelector('.mc-prefs-open');
 await prefsPage.click('.mc-prefs-open');
+await prefsPage.click('.mc-prefs-reset');
+await prefsPage.waitForTimeout(600);
 await prefsPage.click('.mc-prefs-reset');
 await prefsPage.waitForFunction(() => (window.__ajax || []).length === 2, { timeout: 4000 });
 const reinitialise = await prefsPage.evaluate(() => window.__ajax[1].type);
@@ -3293,6 +3295,8 @@ const toastMesure = () => prefsEchec.evaluate(() => {
 const prefsEchecSave = await toastMesure();
 await prefsEchec.waitForFunction(() => !document.querySelector('.mc-toast.mc-toast-visible'), { timeout: 6000 });
 await prefsEchec.click('.mc-prefs-reset');
+await prefsEchec.waitForTimeout(600);
+await prefsEchec.click('.mc-prefs-reset');
 await prefsEchec.waitForSelector('.mc-toast.mc-toast-visible', { timeout: 3000 }).catch(() => {});
 await prefsEchec.waitForTimeout(300);
 const prefsEchecReset = await toastMesure();
@@ -3544,6 +3548,155 @@ const prefsTelMesure = await prefsTel.evaluate(() => {
   };
 });
 await prefsTel.close();
+
+const lotEResultats = [];
+const noteLotE = (...mesure) => lotEResultats.push(mesure);
+// LOT E (2026-12-13) — audit /jf-ameliorer. Chaque scenario a ete vu echouer avant son correctif.
+const choisirSaisons = async (vue) => {
+  await vue.click('.mc-seerr[data-tmdb="66732"]');
+  await vue.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
+  await vue.waitForTimeout(150);
+};
+
+// 1 : le refus s'affiche sous la liste des saisons ; fenetre basse, il doit etre amene a l'ecran.
+const refusBas = await pageSeerr({ __refus: 403 });
+await refusBas.setViewportSize({ width: 800, height: 420 });
+await refusBas.waitForFunction(etatSeerr('66732', 'request'));
+await choisirSaisons(refusBas);
+await refusBas.evaluate(() => {
+  document.querySelector('.mc-seerr-pick:not([disabled])').click();
+  document.querySelector('.mc-seerr-send').click();
+});
+await refusBas.waitForFunction(() => !!document.querySelector('.mc-seerr-message').textContent);
+await refusBas.waitForTimeout(100);
+const refusVisible = await refusBas.evaluate(() => {
+  const corps = document.querySelector('.mc-seerr-body').getBoundingClientRect();
+  const message = document.querySelector('.mc-seerr-message').getBoundingClientRect();
+  return { haut: message.top, bas: message.bottom, corpsHaut: corps.top, corpsBas: corps.bottom };
+});
+noteLotE('LOT E 1: fenetre basse, le refus de la demande est a l ecran',
+  refusVisible.haut >= refusVisible.corpsHaut - 1 && refusVisible.bas <= refusVisible.corpsBas + 1, refusVisible);
+// 14 : une saison verrouillee reste lisible.
+const verrou = await refusBas.evaluate(() => {
+  const ligne = document.querySelector('.mc-seerr-season-locked');
+  return { opacite: getComputedStyle(ligne).opacity, nom: getComputedStyle(ligne.querySelector('.mc-seerr-season-name')).color };
+});
+noteLotE('LOT E 14: saison verrouillee sans voile, nom en gris', verrou.opacite === '1' && verrou.nom === 'rgb(148, 163, 184)', verrou);
+await refusBas.close();
+
+// 2 : fenetre fermee avant la reponse, l'echec se voit quand meme.
+const muet = await pageSeerr({ __refus: 'hors-ligne' });
+await muet.waitForFunction(etatSeerr('66732', 'request'));
+await choisirSaisons(muet);
+await muet.evaluate(() => {
+  document.querySelector('.mc-seerr-pick:not([disabled])').click();
+  document.querySelector('.mc-seerr-send').click();
+});
+await muet.keyboard.press('Escape');
+await muet.waitForTimeout(500);
+const echecFerme = await muet.evaluate(() => {
+  const toast = document.querySelector('.mc-toast.mc-toast-visible');
+  return { fenetre: document.querySelectorAll('.mc-seerr-backdrop').length,
+    etat: document.querySelector('.mc-seerr[data-tmdb="66732"]').getAttribute('data-state'), toast: toast && toast.textContent };
+});
+noteLotE('LOT E 2: fenetre fermee, l echec est dit sur la carte et en message',
+  echecFerme.fenetre === 0 && echecFerme.etat === 'offline' && /Stranger Things/.test(echecFerme.toast || ''), echecFerme);
+await muet.close();
+
+// 12 et 13 : sur ordinateur, l'etat d'une demande se lit sans survol, en libelle court.
+const sansSurvol = await pageSeerr();
+await sansSurvol.evaluate(() => document.documentElement.classList.add('layout-desktop'));
+await sansSurvol.waitForFunction(etatSeerr('157336', 'pending'));
+const lisible = await sansSurvol.evaluate(() => {
+  const bouton = (tmdb) => document.querySelector('.mc-seerr[data-tmdb="' + tmdb + '"]');
+  const ligne = (tmdb) => bouton(tmdb).closest('.card').querySelector('.cardText-secondary').innerText.trim();
+  return { attente: ligne('157336'), aDemander: ligne('27205'), bouton: bouton('157336').textContent,
+    nom: bouton('157336').getAttribute('aria-label') };
+});
+noteLotE('LOT E 12: PC, la seconde ligne dit l etat de la demande, sinon l absence',
+  lisible.attente === 'En attente' && lisible.aDemander === 'Absent de la bibliothèque', lisible);
+noteLotE('LOT E 13: libelle court sur la carte, complet pour les lecteurs d ecran',
+  lisible.bouton === 'En attente' && /En attente d.approbation/.test(lisible.nom), lisible);
+await sansSurvol.close();
+
+// 8 : aucune bibliotheque publiee, aucune recherche partout.
+const sansBiblio = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+sansBiblio.on('pageerror', e => errors.push('pageerror(lot E biblio): ' + e.message));
+await sansBiblio.goto('file://' + path.join(here, 'home.html'));
+await sansBiblio.evaluate(() => { window.__libraryIds = []; });
+await sansBiblio.evaluate(stub);
+await sansBiblio.evaluate(script);
+await sansBiblio.waitForSelector('.mc-row');
+await sansBiblio.waitForTimeout(600);
+const appelsSansBiblio = await sansBiblio.evaluate(() => window.__calls.filter(u => u.startsWith('Items?')));
+noteLotE('LOT E 8: liste de bibliotheques vide, aucun appel a /Items', appelsSansBiblio.length === 0, appelsSansBiblio);
+await sansBiblio.close();
+
+// 9 : les fleches suivent un redimensionnement ; 10 : une rangee vide le dit ;
+// 3 : « Reinitialiser » demande confirmation.
+const lotE = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+lotE.on('pageerror', e => errors.push('pageerror(lot E panneau): ' + e.message));
+await lotE.goto('file://' + path.join(here, 'home.html'));
+await lotE.evaluate(() => { window.__allowPrefs = true; window.__returningEmpty = true; });
+await lotE.evaluate(stub);
+await lotE.evaluate(script);
+await lotE.waitForSelector('.mc-prefs-open', { state: 'attached', timeout: 8000 });
+await lotE.waitForTimeout(1200);
+const fleches = () => lotE.evaluate(() => {
+  const rangee = Array.from(document.querySelectorAll('.mc-row')).find(r => r.querySelector('h2').textContent === 'Jamais vu');
+  const bande = rangee.querySelector('.mc-strip');
+  return { deborde: bande.scrollWidth > bande.clientWidth + 4, suivantGrise: rangee.querySelector('.mc-arrow-next').disabled };
+});
+const avantResize = await fleches();
+await lotE.setViewportSize({ width: 320, height: 800 });
+await lotE.waitForTimeout(400);
+const apresResize = await fleches();
+noteLotE('LOT E 9: apres redimensionnement, la fleche suit le debordement',
+  !avantResize.deborde && avantResize.suivantGrise && apresResize.deborde && !apresResize.suivantGrise, { avantResize, apresResize });
+await lotE.setViewportSize({ width: 1280, height: 900 });
+await lotE.evaluate(() => document.querySelector('.mc-prefs-open').click());
+const vides = await lotE.evaluate(() => Array.from(document.querySelectorAll('.mc-prefs li'))
+  .filter(li => li.querySelector('.mc-prefs-empty')).map(li => li.getAttribute('data-row')));
+noteLotE('LOT E 10: « Mes rangees » signale la seule rangee vide', vides.join() === 'returning', vides);
+await lotE.click('.mc-prefs-reset');
+await lotE.waitForTimeout(700);
+const arme = await lotE.evaluate(() => ({ envois: (window.__ajax || []).length, texte: (document.querySelector('.mc-prefs-reset') || {}).textContent }));
+noteLotE('LOT E 3: un appui sur Reinitialiser ne fait que demander confirmation',
+  arme.envois === 0 && arme.texte === 'Confirmer', arme);
+if (arme.envois === 0) {
+  await lotE.click('.mc-prefs-reset');
+  await lotE.waitForFunction(() => (window.__ajax || []).length === 1, { timeout: 4000 });
+}
+noteLotE('LOT E 3: le second appui reinitialise', await lotE.evaluate(() => window.__ajax[0].type === 'DELETE'));
+await lotE.close();
+
+// 9 : tout decoche au televiseur, le focus revient sur le bouton d'en-tete.
+const lotEMasque = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+lotEMasque.on('pageerror', e => errors.push('pageerror(lot E tout masque): ' + e.message));
+await lotEMasque.goto('file://' + path.join(here, 'home.html'));
+await lotEMasque.evaluate(() => { window.__allowPrefs = true; document.documentElement.classList.add('layout-tv'); });
+await lotEMasque.evaluate(stub);
+await lotEMasque.evaluate(script);
+await lotEMasque.waitForSelector('.mc-prefs-tile', { timeout: 8000 });
+await lotEMasque.evaluate(() => {
+  const lire = window.ApiClient.getJSON;
+  window.ApiClient.getJSON = (url) => window.__masque && url.includes('ClientOptions')
+    ? lire(url).then(o => Object.assign({}, o, { ShowLocalRow: false, ShowAllTimeRow: false, ShowGlobalRow: false,
+      ShowReturningRow: false, ShowNeverPlayedRow: false, ShowBecauseRow: false, ShowStudioRow: false, ShowGenreRows: false }))
+    : lire(url);
+  document.querySelector('.mc-prefs-tile').click();
+});
+await lotEMasque.evaluate(() => {
+  window.__masque = true;
+  const enregistrer = document.querySelector('.mc-prefs-save');
+  enregistrer.focus();
+  enregistrer.click();
+});
+await lotEMasque.waitForTimeout(3500);
+const focusLotE = await lotEMasque.evaluate(() => ({ actif: document.activeElement.className || document.activeElement.tagName }));
+noteLotE('LOT E 9: TV, toutes les rangees masquees, le focus reste atteignable',
+  /mc-prefs-open/.test(focusLotE.actif), focusLotE);
+await lotEMasque.close();
 
 await browser.close();
 
@@ -3966,14 +4119,14 @@ check('SEERR: « Demander » est actif, au violet de Jellyfin Enhanced, avec son
   seerrVu.demander.texte === 'Demander' && seerrVu.demander.inerte === 'false'
     && seerrVu.demander.fond === 'rgb(90, 63, 184)' && /file_download/.test(seerrVu.demander.icone), seerrVu.demander);
 check('SEERR: un film en attente l attend, en ambre, sans action',
-  seerrVu.filmEnAttente.texte === 'En attente d\'approbation' && seerrVu.filmEnAttente.inerte === 'true'
+  seerrVu.filmEnAttente.texte === 'En attente' && seerrVu.filmEnAttente.inerte === 'true'
     && seerrVu.filmEnAttente.fond === 'rgb(180, 83, 9)', seerrVu.filmEnAttente);
 check('SEERR: une serie partiellement disponible propose « Demander manquant », en vert, cliquable',
   seerrVu.serieManquante.texte === 'Demander manquant' && seerrVu.serieManquante.inerte === 'false'
     && seerrVu.serieManquante.popup === 'dialog' && seerrVu.serieManquante.fond === 'rgb(53, 122, 80)',
   seerrVu.serieManquante);
 check('SEERR: une serie dont tout est demande attend, sans action — plus de « Demander » trompeur',
-  seerrVu.serieEnAttente.texte === 'En attente d\'approbation' && seerrVu.serieEnAttente.inerte === 'true'
+  seerrVu.serieEnAttente.texte === 'En attente' && seerrVu.serieEnAttente.inerte === 'true'
     && seerrVu.serieEnAttente.popup === null, seerrVu.serieEnAttente);
 check('SEERR: une serie annonce le choix des saisons, pas un film',
   seerrVu.serieADemander.popup === 'dialog' && seerrVu.demander.popup === null, [seerrVu.serieADemander, seerrVu.demander]);
@@ -4044,7 +4197,7 @@ check('SAISONS: la demande part avec les saisons cochees',
   apresSaisons.corps && apresSaisons.corps.MediaType === 'tv' && apresSaisons.corps.TmdbId === 66732
     && apresSaisons.corps.Seasons.join(',') === '3,4', apresSaisons.corps);
 check('SAISONS: la fenetre se ferme et le bouton prend l etat rendu par le serveur',
-  apresSaisons.etat === 'pending' && apresSaisons.texte === 'En attente d\'approbation' && !apresSaisons.agit, apresSaisons);
+  apresSaisons.etat === 'pending' && apresSaisons.texte === 'En attente' && !apresSaisons.agit, apresSaisons);
 check('SAISONS: un message confirme la demande',
   apresSaisons.toast === 'Demandé 2 saison(s) de « Stranger Things »', apresSaisons.toast);
 check('SAISONS: le focus revient au bouton de la serie', apresSaisons.focus === true, apresSaisons.focus);
@@ -4133,7 +4286,7 @@ check('ANDROID TV: Retour (retour d historique) ferme le panneau, focus sur la t
   etapePrise === true && retourAndroid.panneau === 0 && retourAndroid.focus && retourAndroid.hash === '',
   { etapePrise, retourAndroid });
 check('TV: Bas depuis la derniere rangee visite pastilles, curseur, case Masquer puis le pied (aucun saut)',
-  descente.slice(-5).join('|') === 'pastille|mc-prefs-scale|mc-prefs-row-scale|mc-prefs-hide|pied:reset'
+  descente.slice(-5).join('|') === 'pastille|mc-prefs-scale|mc-prefs-row-scale|mc-prefs-hide|pied:save'
     && descente[nbRangees - 1].indexOf('rangee:') === 0 && descente[nbRangees] === 'pastille', descente);
 check('TV: Haut remonte le meme chemin',
   montee.slice(0, 4).join('|') === 'mc-prefs-hide|mc-prefs-row-scale|mc-prefs-scale|pastille' && montee[4].indexOf('rangee:') === 0, montee);
@@ -4339,6 +4492,7 @@ check('LOT B 30: telephone, saisons : fenetre a 96 %, episodes sous le nom, past
   saisonsTelMesure.fenetre >= 95 && saisonsTelMesure.episodesSous && saisonsTelMesure.pastilleADroite && !saisonsTelMesure.debordement, saisonsTelMesure);
 check('LOT B 31: telephone, Mes rangees : aucun nom tronque, boutons dans le panneau, titre reduit',
   prefsTelMesure.tronques.length === 0 && prefsTelMesure.boutonsDansLePanneau && prefsTelMesure.titre <= 23, prefsTelMesure);
+lotEResultats.forEach((mesure) => check(...mesure));
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');

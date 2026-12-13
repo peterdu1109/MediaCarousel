@@ -985,8 +985,9 @@
                         runErrNetwork: 'la source est injoignable depuis le serveur',
                         runErrTimeout: 'la source n\'a pas répondu à temps',
                         runErrEmptySource: 'la source n\'a renvoyé aucun titre',
+                        runErrCancelled: 'recalcul annulé avant la fin',
                         failSections: {
-                            localTop: 'Top du serveur', globalTop: 'Top mondial', allTime: 'De tous les temps',
+                            run: 'Recalcul', localTop: 'Top du serveur', globalTop: 'Top mondial', allTime: 'De tous les temps',
                             neverPlayed: 'Jamais vu', returning: 'De retour', catalogs: 'Studios et genres'
                         },
                         figGlobalEmpty: 'calculé : 0 titre',
@@ -1206,8 +1207,9 @@
                         runErrNetwork: 'the source cannot be reached from the server',
                         runErrTimeout: 'the source did not answer in time',
                         runErrEmptySource: 'the source returned no title',
+                        runErrCancelled: 'the recalculation was cancelled before the end',
                         failSections: {
-                            localTop: 'Server Top', globalTop: 'Worldwide Top', allTime: 'All time',
+                            run: 'Recalculation', localTop: 'Server Top', globalTop: 'Worldwide Top', allTime: 'All time',
                             neverPlayed: 'Never watched', returning: 'Back', catalogs: 'Studios and genres'
                         },
                         figGlobalEmpty: 'computed: 0 titles',
@@ -1867,7 +1869,31 @@
                         items[i].querySelector('.mcCfg-order-down').disabled = i === items.length - 1;
                     }
 
-                    field('RowOrder').value = ids.join(',');
+                    field('RowOrder').value = keepNativePlaces(ids).join(',');
+                }
+
+                /* Sections natives non gérées : la liste ne les montre pas, mais leur place reste
+                   dans le champ. Sans cela, décocher puis enregistrer effaçait l'ordre choisi.
+                   Les rangées du plugin reprennent leurs emplacements dans le nouvel ordre. */
+                function keepNativePlaces(ids) {
+                    if (field('ManageNativeSections').checked) {
+                        return ids;
+                    }
+
+                    var previous = String(field('RowOrder').value || '').toLowerCase().split(',')
+                        .map(function (raw) { return raw.replace(/^\s+|\s+$/g, ''); })
+                        .filter(function (id) { return fullRowIds.indexOf(id) !== -1; });
+
+                    if (!previous.some(function (id) { return id.indexOf('native:') === 0; })) {
+                        return ids;
+                    }
+
+                    var next = ids.slice();
+                    var merged = previous.map(function (id) {
+                        return id.indexOf('native:') === 0 ? id : next.shift();
+                    }).filter(Boolean);
+
+                    return merged.concat(next);
                 }
 
                 /* Un seul écouteur sur la liste : les boutons vont et viennent avec les
@@ -2069,7 +2095,7 @@
                 var failureCodes = {
                     'key-refused': 'runErrKeyRefused', 'not-found': 'runErrNotFound', 'rate-limited': 'runErrRateLimited',
                     'source-down': 'runErrSourceDown', network: 'runErrNetwork', timeout: 'runErrTimeout',
-                    'empty-source': 'runErrEmptySource'
+                    'empty-source': 'runErrEmptySource', cancelled: 'runErrCancelled'
                 };
 
                 function failureSection(failure) {
@@ -2098,7 +2124,10 @@
                     } else if (failures.length) {
                         state = 'warn';
                         value = t('runFailed', { sections: failures.map(failureSection).join(', ') });
-                        detail = failureDetail(failures[0]);
+                        // Chaque cause différente, une fois : la première seule cachait les autres.
+                        detail = failures.map(failureDetail).filter(function (cause, index, all) {
+                            return all.indexOf(cause) === index;
+                        }).join(' · ');
                     } else if (newest) {
                         var parts = [formatDate(newest)];
                         if (typeof run.DurationSeconds === 'number') {
@@ -2366,7 +2395,13 @@
                         renderPrefsNote();
 
                         Dashboard.hideLoadingMsg();
-                        loadStatus();
+                        // Un recalcul déjà en cours à l'ouverture se suit aussi : sans cela la page
+                        // restait sur « Recalcul en cours ».
+                        loadStatus().then(function () {
+                            if (status && status.LastRun && status.LastRun.Running) {
+                                watchRun(1);
+                            }
+                        });
                     }, function () {
                         Dashboard.hideLoadingMsg();
                         say(t('loadFailed'));
@@ -2403,7 +2438,7 @@
                                 polls++;
                                 var running = !!(status && status.LastRun && status.LastRun.Running);
 
-                                if (id === watchId && document.body.contains(page) && polls < 200 && (running || polls < minPolls)) {
+                                if (id === watchId && document.body.contains(page) && (running || polls < minPolls)) {
                                     tick();
                                 }
                             });

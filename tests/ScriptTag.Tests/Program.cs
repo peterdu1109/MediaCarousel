@@ -765,13 +765,13 @@ const string comptesSeerr = """
       {"id":7,"jellyfinUserId":"22AE9F6F970A4447A5F702AE3FBEB896"}]}
     """;
 Check("SEERR: le compte lie est retrouve, casse ignoree",
-    SeerrRules.FindSeerrUserId(comptesSeerr, jellyfinId) == 7);
+    SeerrRules.FindSeerrAccount(comptesSeerr, jellyfinId)?.Id == 7);
 Check("SEERR: un identifiant enregistre avec ses tirets est retrouve aussi",
-    SeerrRules.FindSeerrUserId("""{"results":[{"id":9,"jellyfinUserId":"22ae9f6f-970a-4447-a5f7-02ae3fbeb896"}]}""", jellyfinId) == 9);
+    SeerrRules.FindSeerrAccount("""{"results":[{"id":9,"jellyfinUserId":"22ae9f6f-970a-4447-a5f7-02ae3fbeb896"}]}""", jellyfinId)?.Id == 9);
 Check("SEERR: un compte absent de Seerr ne correspond a personne",
-    SeerrRules.FindSeerrUserId(comptesSeerr, Guid.Parse("11111111-2222-3333-4444-555555555555")) is null);
+    SeerrRules.FindSeerrAccount(comptesSeerr, Guid.Parse("11111111-2222-3333-4444-555555555555")) is null);
 Check("SEERR: une reponse sans liste de comptes ne correspond a personne",
-    SeerrRules.FindSeerrUserId("""{"message":"Unauthorized"}""", jellyfinId) is null);
+    SeerrRules.FindSeerrAccount("""{"message":"Unauthorized"}""", jellyfinId) is null);
 
 // Films : les etats de seerr-status.js.
 string Film(string mediaInfo) => SeerrRules.ReadState("{\"id\":27205" + mediaInfo + "}", "movie");
@@ -1425,10 +1425,38 @@ Check("HORS-LIGNE: le souvenir expire", !memoire.IsOffline("http://seerr", t0.Ad
 Check("HORS-LIGNE: une autre adresse repart de zero", !memoire.IsOffline("http://autre", t0.AddSeconds(1)));
 memoire.Clear();
 Check("HORS-LIGNE: une reponse efface le souvenir", !memoire.IsOffline("http://seerr", t0.AddSeconds(1)));
+
+// LOT E 7 : une 500 sur un seul titre ne tient pas tout Seerr pour muet.
+Check("HORS-LIGNE: sans reponse, 502, 503 et 504 sont retenus",
+    OfflineMemory.Silences(null) && OfflineMemory.Silences(System.Net.HttpStatusCode.BadGateway)
+    && OfflineMemory.Silences(System.Net.HttpStatusCode.ServiceUnavailable) && OfflineMemory.Silences(System.Net.HttpStatusCode.GatewayTimeout));
+Check("HORS-LIGNE: une 500 ou une reponse ordinaire ne sont pas retenues",
+    !OfflineMemory.Silences(System.Net.HttpStatusCode.InternalServerError) && !OfflineMemory.Silences(System.Net.HttpStatusCode.OK)
+    && !OfflineMemory.Silences(System.Net.HttpStatusCode.NotFound));
+
+// LOT E 9 : un recalcul annule ne passe pas pour reussi.
+var santeAnnulee = new RefreshHealth();
+santeAnnulee.BeginRun();
+santeAnnulee.RecordCancellation();
+santeAnnulee.EndRun();
+Check("BILAN: un recalcul annule est marque",
+    santeAnnulee.Snapshot().Report.Failures is [{ Code: "cancelled", SectionKey: "run" }]);
+var codeAnnulation = CodeSansCommentaires(Path.Combine("Services", "TopListRefreshService.cs"));
+Check("BILAN: le recalcul note son annulation", codeAnnulation.Contains("_health.RecordCancellation()", StringComparison.Ordinal));
+
+// LOT E 4 et 5 : ces deux services dependent de Jellyfin, le controle porte sur leur texte.
+var codeCollections = CodeSansCommentaires(Path.Combine("Services", "CollectionSynchronizer.cs"));
+Check("COLLECTIONS: l ordre d affichage suit le classement, a la creation comme ensuite",
+    System.Text.RegularExpressions.Regex.Matches(codeCollections, @"KeepRankOrderAsync\(").Count == 3
+    && codeCollections.Contains("DisplayOrder = RankOrder", StringComparison.Ordinal));
+var codeTopServeur = CodeSansCommentaires(Path.Combine("Services", "LocalTopListBuilder.cs"));
+var corpsParNom = CorpsEntre(codeTopServeur, "private BaseItem? ResolveByName(", "private BaseItem? ResolveSeries(");
+Check("LECTURES: un homonyme ecarte ne rend pas le nom ambigu",
+    System.Text.RegularExpressions.Regex.Matches(corpsParNom, @"\.Where\(kept\)").Count == 2);
 var codeClientSeerr = CodeSansCommentaires(Path.Combine("Services", "SeerrClient.cs"));
 Check("HORS-LIGNE: la lecture d'etat et celle du synopsis consultent la memoire et la nourrissent",
     System.Text.RegularExpressions.Regex.Matches(codeClientSeerr, @"_offline\.IsOffline\(baseUrl").Count == 2
-    && System.Text.RegularExpressions.Regex.Matches(codeClientSeerr, @"NoteReachability\(baseUrl, failure\)").Count == 2);
+    && System.Text.RegularExpressions.Regex.Matches(codeClientSeerr, @"NoteReachability\(baseUrl, status\)").Count == 2);
 
 // Accessibilite du script (audit F3 a F7). Le script ne se charge pas hors navigateur : le
 // controle porte sur son texte. Les comportements sont aussi eprouves dans home-rows.test.mjs.

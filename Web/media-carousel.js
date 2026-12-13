@@ -523,6 +523,9 @@
                survol : « Absent de la bibliothèque » resterait invisible au repos. Quatre
                classes, donc gagnant quel que soit l'ordre des feuilles. */
             '.layout-desktop .mc-row .mc-unavailable .cardText-secondary{max-height:3em;opacity:1;}',
+            '.mc-row .mc-state-line{display:none;}',
+            '.layout-desktop .mc-row .mc-has-state .cardText-secondary bdi{display:none;}',
+            '.layout-desktop .mc-row .mc-has-state .cardText-secondary .mc-state-line{display:inline;}',
 
             /* Bouton de demande à Seerr, à la manière de Jellyfin Enhanced : même voile en
                dégradé au bas de l'affiche, mêmes couleurs, mêmes icônes, et un ▼ quand une
@@ -623,8 +626,10 @@
             'transition:background-color .2s ease,border-color .2s ease;}',
             '.mc-seerr-season:not(.mc-seerr-season-locked):hover{background:rgba(30,41,59,.7);',
             'border-color:rgba(59,130,246,.3);}',
-            '.mc-seerr-season.mc-seerr-season-locked{cursor:default;opacity:.6;background:rgba(15,23,42,.6);',
+            /* Verrouillée : fond plus sombre et nom grisé, sans voile — le texte reste lisible. */
+            '.mc-seerr-season.mc-seerr-season-locked{cursor:default;background:rgba(15,23,42,.6);',
             'border-color:rgba(51,65,85,.2);}',
+            '.mc-seerr-season-locked .mc-seerr-season-name{color:#94a3b8;}',
             '.mc-seerr-season.mc-seerr-all-row{grid-template-columns:40px 1fr;margin-bottom:8px;',
             'padding:12px 20px;padding:12px min(20px,4vw);',
             'background:rgba(51,65,85,.3);border-color:rgba(71,85,105,.4);}',
@@ -841,6 +846,8 @@
             'background:rgba(71,85,105,.8);border:1px solid rgba(148,163,184,.2);}',
             '.mc-prefs-foot button:hover{background:rgba(71,85,105,1);}',
             '.mc-prefs-foot .mc-prefs-reset{margin-left:0;margin-right:auto;}',
+            '.mc-prefs-foot .mc-prefs-reset.mc-prefs-confirm{background:#b91c1c;color:#fff;}',
+            '.mc-prefs-empty{display:block;font-size:.8em;font-weight:400;color:#94a3b8;}',
             '.mc-prefs-foot .mc-prefs-save{background:var(--mc-accent);color:var(--mc-on-accent);',
             'border-color:transparent;box-shadow:0 4px 12px rgba(0,0,0,.3);}',
             '.mc-prefs-foot .mc-prefs-save:hover{box-shadow:inset 0 0 0 999px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.3);}',
@@ -1286,12 +1293,13 @@
         'request-more': { label: 'state.request-more', tone: 'request', icon: 'file_download', acts: 'tv' },
         'request-missing': { label: 'state.request-missing', tone: 'partial', icon: 'file_download', acts: 'tv' },
         sending: { label: 'state.sending', tone: 'request', spinner: true },
-        pending: { label: 'state.pending', tone: 'pending', icon: 'pending' },
-        requested: { label: 'state.requested', tone: 'pending', icon: 'schedule' },
-        processing: { label: 'state.processing', tone: 'processing', spinner: true },
-        partial: { label: 'state.partial', tone: 'partial', icon: 'task_alt' },
-        available: { label: 'state.available', tone: 'available', icon: 'download_done' },
-        blocked: { label: 'state.blocked', tone: 'blocked', icon: 'cancel' },
+        // `told` : l'état se dit aussi sous l'affiche ; `short` : libellé qui tient sur une carte.
+        pending: { label: 'state.pending', short: 'state.pendingShort', tone: 'pending', icon: 'pending', told: true },
+        requested: { label: 'state.requested', tone: 'pending', icon: 'schedule', told: true },
+        processing: { label: 'state.processing', tone: 'processing', spinner: true, told: true },
+        partial: { label: 'state.partial', tone: 'partial', icon: 'task_alt', told: true },
+        available: { label: 'state.available', tone: 'available', icon: 'download_done', told: true },
+        blocked: { label: 'state.blocked', tone: 'blocked', icon: 'cancel', told: true },
         offline: { label: 'state.offline', tone: 'error', icon: 'cloud_off', retry: true },
         error: { label: 'state.error', tone: 'error', icon: 'error', retry: true },
         'user-not-found': {
@@ -1337,6 +1345,7 @@
             'state.request-missing': 'Demander manquant',
             'state.sending': 'Demande en cours',
             'state.pending': 'En attente d\'approbation',
+            'state.pendingShort': 'En attente',
             'state.requested': 'Demandé',
             'state.processing': 'Traitement',
             'state.partial': 'Partiellement disponible',
@@ -1410,6 +1419,8 @@
             'prefs.hide': 'Masquer les sections de Jellyfin',
             'prefs.save': 'Enregistrer',
             'prefs.reset': 'Réinitialiser',
+            'prefs.confirm': 'Confirmer',
+            'prefs.empty': 'Rien à montrer pour l\'instant',
             'prefs.rows': 'Rangées',
             'prefs.look': 'Apparence',
             'prefs.custom': 'Couleur personnalisée',
@@ -1450,6 +1461,7 @@
             'state.request-missing': 'Request missing',
             'state.sending': 'Requesting',
             'state.pending': 'Pending approval',
+            'state.pendingShort': 'Pending',
             'state.requested': 'Requested',
             'state.processing': 'Processing',
             'state.partial': 'Partially available',
@@ -1523,6 +1535,8 @@
             'prefs.hide': 'Hide Jellyfin sections',
             'prefs.save': 'Save',
             'prefs.reset': 'Reset',
+            'prefs.confirm': 'Confirm',
+            'prefs.empty': 'Nothing to show yet',
             'prefs.rows': 'Rows',
             'prefs.look': 'Appearance',
             'prefs.custom': 'Custom color',
@@ -1645,9 +1659,13 @@
             zone.setAttribute('data-state', known);
         }
 
+        var shown = spec.label ? t(spec.short || spec.label) : '';
+
+        tellStateOnCard(button, spec.told ? shown : '');
+
         // L'icône vient de la police Material de jellyfin-web, comme dans tout le client.
         button.innerHTML = (spec.icon ? '<span class="material-icons ' + spec.icon + '" aria-hidden="true"></span>' : '')
-            + '<span class="mc-seerr-label">' + escapeHtml(spec.label ? t(spec.label) : '') + '</span>'
+            + '<span class="mc-seerr-label">' + escapeHtml(shown) + '</span>'
             + (spec.spinner ? '<span class="mc-seerr-spinner" aria-hidden="true"></span>' : '');
 
         // `aria-disabled` et non `disabled` : un bouton désactivé perd le focus, et la
@@ -1668,6 +1686,30 @@
         } else {
             button.removeAttribute('title');
         }
+    }
+
+    /**
+     * Sur ordinateur, le bouton n'apparaît qu'au survol : une demande en cours se lit aussi sous
+     * l'affiche, à la place de « Absent de la bibliothèque ».
+     */
+    function tellStateOnCard(button, text) {
+        var card = button.closest ? button.closest('.card') : null;
+        var second = card && card.querySelector('.cardText-secondary');
+
+        if (!second) {
+            return;
+        }
+
+        var line = second.querySelector('.mc-state-line');
+
+        if (!line) {
+            line = document.createElement('bdi');
+            line.className = 'mc-state-line';
+            second.appendChild(line);
+        }
+
+        line.textContent = text;
+        card.classList[text ? 'add' : 'remove']('mc-has-state');
     }
 
     function seerrButtons(root) {
@@ -2678,6 +2720,12 @@
         sync();
     }
 
+    /** Le message est sous la liste des saisons : sur une fenêtre basse, il faut défiler jusqu'à lui. */
+    function revealMessage(backdrop) {
+        var body = backdrop.querySelector('.mc-seerr-body');
+        body.scrollTop = body.scrollHeight;
+    }
+
     function sendRequest(backdrop, button, mediaType, tmdbId, name) {
         var send = backdrop.querySelector('.mc-seerr-send');
         var message = backdrop.querySelector('.mc-seerr-message');
@@ -2698,6 +2746,7 @@
 
             if (!seasons.length) {
                 message.textContent = t('seasons.pick');
+                revealMessage(backdrop);
                 return;
             }
 
@@ -2732,12 +2781,16 @@
             }
         }, function (response) {
             return seerrFailure(response).then(function (failure) {
+                var spec = SEERR_STATES[failure];
+
+                // Fenêtre refermée avant la réponse : l'échec se dit sur la carte et en message.
                 if (!backdrop.parentNode) {
+                    showSeerrFailure(button, failure);
+                    showToast(t('seerr.aria', [t(spec.label), name]) + (spec.hint ? '. ' + t(spec.hint) : ''));
                     return;
                 }
 
                 var known = failure === 'user-not-found' || failure === 'forbidden' || failure === 'offline';
-                var spec = SEERR_STATES[failure];
 
                 // Un refus s'explique dans la fenêtre même (le libellé seul ne dit pas quoi faire),
                 // et en message temporaire, comme sur la carte.
@@ -2751,6 +2804,7 @@
 
                 send.removeAttribute('aria-disabled');
                 send.textContent = t('dialog.send');
+                revealMessage(backdrop);
             });
         }).catch(function (error) {
             log('demande impossible', error);
@@ -3757,6 +3811,12 @@
      * est fourni, sinon alternées pour que chaque bibliothèque soit représentée.
      */
     function loadScopedItems(params, compare) {
+        // Liste vide : le compte n'a aucune bibliothèque de films ou de séries publiée. La lire
+        // comme « pas de restriction » cherchait partout, chaînes et bibliothèques exclues comprises.
+        if (options && options.LibraryIds && !options.LibraryIds.length) {
+            return Promise.resolve([]);
+        }
+
         var libraries = (options && options.LibraryIds) || [];
 
         if (!libraries.length) {
@@ -4342,20 +4402,28 @@
             + '<h3>' + t('prefs.rows') + '</h3>'
             + '<ul>';
 
+        // Rangées réellement construites : une rangée cochée qui n'en fait pas partie n'a rien à montrer.
+        var built = {};
+        Array.prototype.forEach.call(document.querySelectorAll('.' + ROW_CLASS), function (row) {
+            built[row.mcRowId] = true;
+        });
+
         order.forEach(function (id, index) {
             var label = rowLabel(id);
             var toggle = ROW_TOGGLES[id];
             // Une section native est déplaçable mais pas masquable ici : c'est Jellyfin
             // qui décide de sa présence, dans les préférences du compte.
             var checked = toggle ? (opts[toggle] !== false) : true;
+            var note = toggle && checked && !built[id] ? t('prefs.empty') : '';
 
             // `mc-prefs-band` : une ligne d'arrêts de la télécommande (voir `wirePrefsKeys`).
             html += '<li class="mc-prefs-band" data-row="' + escapeHtml(id) + '">'
                 + '<label>'
                 + '<input type="checkbox" class="mc-prefs-toggle"' + (checked ? ' checked' : '')
                 + (toggle ? '' : ' disabled')
-                + ' aria-label="' + escapeHtml(t('prefs.show', [label])) + '">'
-                + '<span>' + escapeHtml(label) + '</span>'
+                + ' aria-label="' + escapeHtml(t('prefs.show', [label]) + (note ? ' (' + note + ')' : '')) + '">'
+                + '<span>' + escapeHtml(label)
+                + (note ? '<small class="mc-prefs-empty">' + escapeHtml(note) + '</small>' : '') + '</span>'
                 + '</label>'
                 + '<button type="button" class="mc-prefs-move mc-prefs-up"'
                 + ' aria-label="' + escapeHtml(t('prefs.up', [label])) + '"'
@@ -4591,6 +4659,14 @@
                 target = next.reduce(function (best, el) {
                     return !best || Math.abs(centre(el) - x) < Math.abs(centre(best) - x) ? el : best;
                 }, null);
+
+                // En descendant sur le pied, « Enregistrer » d'abord : « Réinitialiser », plus proche
+                // à gauche, efface les réglages.
+                if (dir === 'down') {
+                    target = next.filter(function (el) {
+                        return el.classList.contains('mc-prefs-save');
+                    })[0] || target;
+                }
             }
 
             if (target) {
@@ -4599,12 +4675,26 @@
         });
     }
 
+    function disarmReset(backdrop) {
+        var reset = backdrop.querySelector('.mc-prefs-reset');
+
+        if (reset && reset.mcArmedAt) {
+            reset.mcArmedAt = 0;
+            reset.classList.remove('mc-prefs-confirm');
+            reset.textContent = t('prefs.reset');
+        }
+    }
+
     /**
      * Un seul écouteur sur le panneau : les lignes sont réordonnées par déplacement de
      * nœuds, des écouteurs posés par bouton survivraient mal à ce remaniement.
      */
     function wirePreferences(backdrop, order) {
         backdrop.addEventListener('click', function (event) {
+            if (!event.target.classList.contains('mc-prefs-reset')) {
+                disarmReset(backdrop);
+            }
+
             // Un clic hors du panneau le ferme, comme n'importe quelle boîte de dialogue.
             if (event.target === backdrop) {
                 closePreferences();
@@ -4631,6 +4721,19 @@
             }
 
             if (event.target.classList.contains('mc-prefs-reset')) {
+                // Effacer les réglages du compte ne se défait pas : un premier appui arme, le second agit.
+                // Le délai écarte un double appui involontaire.
+                if (!event.target.mcArmedAt) {
+                    event.target.mcArmedAt = Date.now();
+                    event.target.classList.add('mc-prefs-confirm');
+                    event.target.textContent = t('prefs.confirm');
+                    return;
+                }
+
+                if (Date.now() - event.target.mcArmedAt < 500) {
+                    return;
+                }
+
                 sendPreferences('DELETE').then(function () {
                     var hadFocus = backdrop.contains(document.activeElement);
                     closePreferences();
@@ -4658,6 +4761,13 @@
                     log('enregistrement impossible', error);
                     showToast(t('prefs.saveFailed'));
                 });
+            }
+        });
+
+        // Le focus qui quitte « Confirmer » annule la confirmation.
+        backdrop.addEventListener('focusout', function (event) {
+            if (event.target.classList.contains('mc-prefs-reset')) {
+                disarmReset(backdrop);
             }
         });
 
@@ -4697,7 +4807,9 @@
         var tries = 0;
         var timer = window.setInterval(function () {
             tries++;
-            var tile = document.querySelector('.mc-prefs-tile');
+            // Toutes les rangées décochées : aucune tuile ne viendra, le bouton d'en-tête reste seul.
+            var tile = document.querySelector('.mc-prefs-tile')
+                || (tries >= 10 ? document.querySelector('.mc-prefs-open') : null);
             var active = document.activeElement;
             var free = !active || active === document.body;
 
@@ -5159,6 +5271,11 @@
                 if (container) {
                     measurePosterWidth(container);
                     stretchStrips(container);
+                    Array.prototype.forEach.call(container.querySelectorAll('.' + ROW_CLASS), function (row) {
+                        if (row.refreshArrows) {
+                            row.refreshArrows();
+                        }
+                    });
                 }
             });
         }, { passive: true });

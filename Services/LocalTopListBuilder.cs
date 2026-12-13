@@ -367,7 +367,7 @@ public sealed class LocalTopListBuilder
             // Un élément disparu depuis la lecture — un fichier remplacé par une meilleure
             // qualité, typiquement — est retrouvé par son nom ; sinon, la lecture est écartée.
             var target = item is null
-                ? ResolveByName(row, namesCache)
+                ? ResolveByName(row, namesCache, candidate => !LibraryFilter.IsExcluded(candidate, excludedLibraries, config.ExcludeChannelContent))
                 : item is Episode episode && episode.SeriesId != Guid.Empty
                     ? ResolveSeries(episode.SeriesId, seriesCache) ?? item
                     : item;
@@ -436,7 +436,9 @@ public sealed class LocalTopListBuilder
     /// série de 2023) : celle qui a cet épisode. Un film l'est par son nom, s'il est le seul.
     /// </remarks>
     /// <returns>La série ou le film, ou <c>null</c> si le nom ne désigne rien sans ambiguïté.</returns>
-    private BaseItem? ResolveByName(PlaybackRow row, Dictionary<string, BaseItem?> cache)
+    // `kept` écarte les homonymes avant de les compter : une copie IPTV ou d'une bibliothèque
+    // exclue rendait sinon le nom ambigu, et la lecture du titre local était perdue.
+    private BaseItem? ResolveByName(PlaybackRow row, Dictionary<string, BaseItem?> cache, Func<BaseItem, bool> kept)
     {
         var key = row.ItemType + "|" + row.ItemName;
         if (cache.TryGetValue(key, out var cached))
@@ -458,6 +460,7 @@ public sealed class LocalTopListBuilder
                 });
 
                 var withEpisode = candidates
+                    .Where(kept)
                     .Where(series => _libraryManager.GetItemList(new InternalItemsQuery
                     {
                         IncludeItemTypes = new[] { BaseItemKind.Episode },
@@ -482,7 +485,8 @@ public sealed class LocalTopListBuilder
                 Recursive = true
             });
 
-            found = movies.Count == 1 ? movies[0] : null;
+            var local = movies.Where(kept).ToArray();
+            found = local.Length == 1 ? local[0] : null;
         }
 
         cache[key] = found;

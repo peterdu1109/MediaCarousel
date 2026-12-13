@@ -58,6 +58,18 @@ public sealed class RefreshHealth
     }
 
     /// <summary>
+    /// Consigne que le recalcul en cours a été annulé avant la fin : sans cela, son bilan, sans
+    /// aucun échec, passait pour un succès.
+    /// </summary>
+    public void RecordCancellation()
+    {
+        lock (_lock)
+        {
+            _currentFailures.Add(new RefreshFailure("Recalcul", "Recalcul annulé avant la fin.", "cancelled", "run"));
+        }
+    }
+
+    /// <summary>
     /// Clôt le recalcul en cours et fige son bilan.
     /// </summary>
     public void EndRun()

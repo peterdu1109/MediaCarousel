@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 
 namespace JellyfinCarouselPlugin.Services;
 
@@ -9,8 +10,9 @@ namespace JellyfinCarouselPlugin.Services;
 /// <remarks>
 /// Un Seerr muet coûte son délai complet (15 s) à chaque lecture d'état : vingt titres lus quatre
 /// à la fois faisaient attendre environ 75 s. Après un premier échec, les lectures suivantes
-/// échouent aussitôt pendant <c>lifetime</c>, puis la question est reposée. Seuls les échecs de
-/// connexion et les 5xx sont retenus, jamais un refus de clé ou un titre inconnu.
+/// échouent aussitôt pendant <c>lifetime</c>, puis la question est reposée. Seuls l'absence de
+/// réponse et les 502 à 504 sont retenus, jamais un refus de clé, un titre inconnu ni une 500 :
+/// Seerr répond alors, et un seul titre en défaut ne doit pas taire les autres.
 /// </remarks>
 public sealed class OfflineMemory
 {
@@ -27,6 +29,14 @@ public sealed class OfflineMemory
     {
         _lifetime = lifetime;
     }
+
+    /// <summary>
+    /// Dit si une réponse signifie que le service ne répond pas, et mérite d'être retenue.
+    /// </summary>
+    /// <param name="status">Le code HTTP reçu, ou <see langword="null"/> sans réponse.</param>
+    /// <returns><see langword="true"/> sans réponse, ou pour une 502, 503 ou 504.</returns>
+    public static bool Silences(HttpStatusCode? status)
+        => status is null or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
 
     /// <summary>
     /// Dit si le service à cette adresse est tenu pour injoignable à cet instant.

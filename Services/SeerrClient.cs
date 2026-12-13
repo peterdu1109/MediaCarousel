@@ -155,7 +155,7 @@ public sealed class SeerrClient
             cancellationToken).ConfigureAwait(false);
 
         var failure = Classify(status, body);
-        NoteReachability(baseUrl, failure);
+        NoteReachability(baseUrl, status);
         if (failure != SeerrFailure.None)
         {
             return SeerrOutcome.Fail(failure);
@@ -219,7 +219,7 @@ public sealed class SeerrClient
             .ConfigureAwait(false);
 
         var failure = Classify(status, body);
-        NoteReachability(baseUrl, failure);
+        NoteReachability(baseUrl, status);
         if (failure != SeerrFailure.None)
         {
             return (null, failure);
@@ -583,11 +583,11 @@ public sealed class SeerrClient
         }
     }
 
-    // Seul un Seerr qui ne répond pas est retenu ; un refus de clé ou un titre inconnu prouvent
-    // au contraire qu'il répond, et effacent le souvenir d'une panne.
-    private void NoteReachability(string baseUrl, SeerrFailure failure)
+    // Seul un Seerr qui ne répond pas est retenu ; un refus de clé, un titre inconnu ou une 500
+    // prouvent au contraire qu'il répond, et effacent le souvenir d'une panne.
+    private void NoteReachability(string baseUrl, HttpStatusCode? status)
     {
-        if (failure == SeerrFailure.Offline)
+        if (OfflineMemory.Silences(status))
         {
             _offline.RecordFailure(baseUrl, DateTime.UtcNow);
         }

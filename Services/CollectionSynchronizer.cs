@@ -20,6 +20,10 @@ namespace JellyfinCarouselPlugin.Services;
 /// </summary>
 public sealed class CollectionSynchronizer
 {
+    // Ordre d'affichage « tel quel » : celui des enfants liés, donc du classement. Jellyfin trie
+    // sinon une collection par date de sortie.
+    private const string RankOrder = "Default";
+
     private readonly ICollectionManager _collectionManager;
     private readonly ILibraryManager _libraryManager;
     private readonly ILogger<CollectionSynchronizer> _logger;
@@ -82,6 +86,7 @@ public sealed class CollectionSynchronizer
                 ItemIdList = desired.Select(id => id.ToString("N", CultureInfo.InvariantCulture)).ToArray()
             }).ConfigureAwait(false);
 
+            await KeepRankOrderAsync(created, cancellationToken).ConfigureAwait(false);
             _logger.LogInformation("Collection « {Name} » créée avec {Count} titre(s).", collectionName, desired.Length);
             return created.Id;
         }
@@ -94,6 +99,9 @@ public sealed class CollectionSynchronizer
                 .ConfigureAwait(false);
             _logger.LogInformation("Collection « {Previous} » renommée « {Name} ».", previousName, boxSet.Name);
         }
+
+        // Aussi sur une collection créée par une version précédente.
+        await KeepRankOrderAsync(boxSet, cancellationToken).ConfigureAwait(false);
 
         var current = boxSet.GetLinkedChildren().Select(i => i.Id).ToArray();
 
@@ -127,6 +135,18 @@ public sealed class CollectionSynchronizer
 
         _logger.LogInformation("Collection « {Name} » synchronisée : {Count} titre(s).", collectionName, desired.Length);
         return boxSet.Id;
+    }
+
+    private async Task KeepRankOrderAsync(BoxSet boxSet, CancellationToken cancellationToken)
+    {
+        if (string.Equals(boxSet.DisplayOrder, RankOrder, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        boxSet.DisplayOrder = RankOrder;
+        await _libraryManager.UpdateItemAsync(boxSet, boxSet.GetParent(), ItemUpdateType.MetadataEdit, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task RestoreAsync(Guid collectionId, Guid[] previous)

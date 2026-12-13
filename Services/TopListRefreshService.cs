@@ -152,6 +152,11 @@ public sealed class TopListRefreshService
 
             progress?.Report(100);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _health.RecordCancellation();
+            throw;
+        }
         finally
         {
             // Seuls les identifiants sont écrits, sur les réglages du moment : un enregistrement

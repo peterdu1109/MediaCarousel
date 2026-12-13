@@ -825,6 +825,48 @@ await page.waitForTimeout(300);
 const avantSortie = await page.evaluate(() => window.__minuteurs.size);
 await page.evaluate(() => document.querySelector('#mediaCarouselConfigPage').dispatchEvent(new Event('pagebeforehide')));
 const apresSortie = await page.evaluate(() => window.__minuteurs.size);
+// LOT E (2026-12-13) : ordre des sections natives, causes d'echec, suivi d'un recalcul deja en cours.
+const lotE = await browser.newPage({ viewport: { width: 1100, height: 900 }, locale: 'fr-FR' });
+lotE.on('pageerror', e => errors.push('pageerror(lot E): ' + e.message));
+await lotE.addInitScript(() => {
+  window.__saved = null;
+  window.__lastRun = { StartedUtc: '2026-12-13T03:00:00Z', Running: true, Failures: [] };
+  window.ApiClient = {
+    getUrl: (p) => p,
+    getPluginConfiguration: () => Promise.resolve({ ManageNativeSections: true,
+      RowOrder: 'local,native:resume,global,alltime,returning,neverplayed,because,studios,genres',
+      EnableLocalTop: true, LocalTopWindowDays: 30, LocalTopSize: 10, LocalTopMediaKind: 'Both',
+      MaxPlaysCountedPerUser: 3, CandidatesPerUser: 100, AllTimeRowSize: 10, BecauseRowSize: 20,
+      HighlightColor: '#775BF4', RankNumberScale: 100, RankRowScale: 90, RefreshIntervalHours: 6, GlobalTopSize: 10,
+      StudioRowSize: 20, MinItemsPerStudio: 3, GenreRowCount: 6, GenreRowItemCount: 20, MinItemsPerGenre: 5,
+      ReturningRowDays: 7, ReturningRowSize: 20, NeverPlayedRowSize: 20, NeverPlayedMinRating: 7.5 }),
+    updatePluginConfiguration: (id, c) => { window.__saved = c; return Promise.resolve({}); },
+    getJSON: (url) => url.includes('Status')
+      ? Promise.resolve({ Version: '4.10.2.0', PlaybackReporting: false, CustomizedAccounts: 0, Accounts: 2, LastRun: window.__lastRun })
+      : Promise.reject(new Error('absent')),
+    ajax: () => Promise.resolve({})
+  };
+  window.Dashboard = { showLoadingMsg() {}, hideLoadingMsg() {}, processPluginConfigurationUpdateResult() {}, alert() {} };
+});
+await lotE.goto('file://' + path.join(repo, 'Configuration', 'configPage.html'));
+await lotE.evaluate(() => document.querySelector('#mediaCarouselConfigPage').dispatchEvent(new Event('pageshow')));
+await lotE.waitForTimeout(400);
+await lotE.evaluate(() => { window.__lastRun = { StartedUtc: '2026-12-13T03:00:00Z', DurationSeconds: 3, Running: false,
+  Failures: [{ Section: 'Top mondial', Code: 'key-refused' }, { Section: 'jamais vu', Code: 'network' }] }; });
+await lotE.waitForTimeout(3600);
+const bilanLotE = await lotE.evaluate(() => ({
+  valeur: document.querySelector('#mcRunValue').textContent, detail: document.querySelector('#mcRunDetail').textContent }));
+const natifsLotE = await lotE.evaluate(async () => {
+  const lire = () => Array.from(document.querySelectorAll('#mcRowOrder li')).map(li => li.getAttribute('data-row'));
+  const case_ = document.querySelector('#ManageNativeSections');
+  const cocher = (v) => { case_.checked = v; case_.dispatchEvent(new Event('change', { bubbles: true })); };
+  cocher(false);
+  document.querySelector('#mcRowOrder li:first-child .mcCfg-order-down').click();
+  const sansNatifs = document.querySelector('#RowOrder').value;
+  cocher(true);
+  return { sansNatifs, apres: lire() };
+});
+await lotE.close();
 await browser.close();
 
 let failed = 0;
@@ -984,7 +1026,7 @@ check('ORDRE: la liste n est pas reconstruite a chaque deplacement',
 check('ORDRE: le focus reste sur la rangee deplacee',
   reordered.focusStillOnArrow === true, reordered);
 check('ORDRE: l ordre modifie est enregistre',
-  saved.RowOrder.indexOf('alltime,genres') === 0, saved.RowOrder);
+  saved.RowOrder.split(',').filter(id => id.indexOf('native:') !== 0).join().indexOf('alltime,genres') === 0, saved.RowOrder);
 
 check('NATIF: la case etend la liste aux sections de Jellyfin',
   withNatives.count === 17, withNatives.count);
@@ -1100,5 +1142,13 @@ check('RECALCUL: il s arrete quand le serveur a fini', apresFin === 0, apresFin)
 check('RECALCUL: quitter la page arrete le suivi', avantSortie === 1 && apresSortie === 0, [avantSortie, apresSortie]);
 check('aucune erreur js', errors.length === 0, errors);
 
+check('LOT E 9: un recalcul deja en cours a l ouverture est suivi jusqu a son bilan',
+  !/en cours/.test(bilanLotE.valeur), bilanLotE);
+check('LOT E 9: deux causes d echec differentes sont toutes les deux dites',
+  /clé refusée/.test(bilanLotE.detail) && /injoignable/.test(bilanLotE.detail), bilanLotE);
+check('LOT E 6: decocher les sections natives puis recocher garde leur place',
+  natifsLotE.sansNatifs.indexOf('native:resume') !== -1
+    && natifsLotE.apres[natifsLotE.apres.indexOf('global') + 1] === 'native:resume'
+    && natifsLotE.apres[natifsLotE.apres.indexOf('global') + 2] === 'local', natifsLotE);
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');
 process.exit(failed === 0 ? 0 : 1);

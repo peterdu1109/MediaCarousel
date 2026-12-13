@@ -138,22 +138,13 @@ public static class SeerrRules
         => jellyfinUserId.ToString("N", CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Retrouve, dans la liste des comptes Seerr, celui qui est lié à un compte Jellyfin.
+    /// Retrouve le compte Seerr lié à un compte Jellyfin, avec ses droits.
     /// </summary>
     /// <remarks>
     /// Seerr lie ses comptes à Jellyfin par <c>jellyfinUserId</c>, renseigné quand
     /// l'administrateur les importe depuis Jellyfin. La comparaison ignore la casse : Seerr
     /// ne garantit pas celle qu'il enregistre.
     /// </remarks>
-    /// <param name="usersJson">Réponse de <c>GET /api/v1/user</c>.</param>
-    /// <param name="jellyfinUserId">Compte Jellyfin cherché.</param>
-    /// <returns>L'identifiant du compte Seerr, ou <see langword="null"/> s'il n'y en a pas.</returns>
-    public static int? FindSeerrUserId(string usersJson, Guid jellyfinUserId)
-        => FindSeerrAccount(usersJson, jellyfinUserId)?.Id;
-
-    /// <summary>
-    /// Retrouve le compte Seerr lié à un compte Jellyfin, avec ses droits.
-    /// </summary>
     /// <param name="usersJson">Réponse de <c>GET /api/v1/user</c>.</param>
     /// <param name="jellyfinUserId">Compte Jellyfin cherché.</param>
     /// <returns>Le compte Seerr, ou <see langword="null"/> s'il n'y en a pas.</returns>
