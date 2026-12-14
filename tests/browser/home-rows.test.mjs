@@ -3619,6 +3619,32 @@ noteLotE('LOT E 13: libelle court sur la carte, complet pour les lecteurs d ecra
   lisible.bouton === 'En attente' && /En attente d.approbation/.test(lisible.nom), lisible);
 await sansSurvol.close();
 
+// 9 bis : les cartes changent de largeur en douceur apres le redimensionnement (theme). La fleche
+// calculee a la premiere image ne voyait pas encore le debordement et restait grisee.
+const lente = await browser.newPage({ viewport: { width: 900, height: 900 } });
+lente.on('pageerror', e => errors.push('pageerror(lot E transition): ' + e.message));
+await lente.goto('file://' + path.join(here, 'home.html'));
+await lente.evaluate(stub);
+await lente.evaluate(script);
+await lente.waitForSelector('.mc-row .mc-strip .card', { state: 'attached', timeout: 8000 });
+await lente.addStyleTag({ content: '.mc-row .mc-strip .card{min-width:1px;transition:min-width .5s;}'
+  + '@media (min-width:1000px){.mc-row .mc-strip .card{min-width:900px;}}' });
+await lente.waitForTimeout(1200);
+await lente.setViewportSize({ width: 1280, height: 900 });
+await lente.waitForTimeout(1500);
+const apresTransition = await lente.evaluate(() => Array.from(document.querySelectorAll('.mc-row'))
+  .map(r => { const b = r.querySelector('.mc-strip'), s = r.querySelector('.mc-arrow-next');
+    return { deborde: b.scrollLeft + b.clientWidth < b.scrollWidth - 4, grise: s.disabled }; }));
+noteLotE('LOT E 9: la fleche suit un changement de largeur anime des cartes',
+  apresTransition.some(r => r.deborde) && apresTransition.every(r => r.deborde === !r.grise), apresTransition);
+
+// La bande peut aussi changer de largeur seule, sans redimensionnement ni carte modifiee.
+await lente.evaluate(() => document.querySelectorAll('.mc-row .mc-strip').forEach(b => { b.style.width = '99999px'; }));
+await lente.waitForTimeout(400);
+const bandeElargie = await lente.evaluate(() => Array.from(document.querySelectorAll('.mc-row .mc-arrow-next')).map(f => f.disabled));
+noteLotE('LOT E 9: la fleche suit la largeur de la bande seule', bandeElargie.every(Boolean), bandeElargie);
+await lente.close();
+
 // 8 : aucune bibliotheque publiee, aucune recherche partout.
 const sansBiblio = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 sansBiblio.on('pageerror', e => errors.push('pageerror(lot E biblio): ' + e.message));

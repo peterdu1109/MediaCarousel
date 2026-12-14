@@ -3130,6 +3130,20 @@
 
         section.refreshArrows = refresh;
 
+        // Après un redimensionnement, la bande et les cartes peuvent changer de largeur plus tard
+        // (mise en page de Jellyfin, animation du thème) : le débordement n'est connu qu'à la fin.
+        // Les cartes ont toutes la même largeur, observer la première suffit. Les anciens moteurs
+        // n'ont pas cet observateur, et leur fenêtre ne change pas de taille.
+        if (window.ResizeObserver) {
+            var observateur = new window.ResizeObserver(refresh);
+            var carte = strip.querySelector('.card');
+
+            observateur.observe(strip);
+            if (carte) {
+                observateur.observe(carte);
+            }
+        }
+
         // Les images arrivent après coup : l'état des flèches doit être recalculé.
         window.setTimeout(refresh, 0);
         window.setTimeout(refresh, 800);
