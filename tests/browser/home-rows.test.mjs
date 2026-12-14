@@ -3645,6 +3645,32 @@ const bandeElargie = await lente.evaluate(() => Array.from(document.querySelecto
 noteLotE('LOT E 9: la fleche suit la largeur de la bande seule', bandeElargie.every(Boolean), bandeElargie);
 await lente.close();
 
+// 10 : au doigt, le panneau referme rend le focus au bouton « Personnaliser » : son cadre restait a
+// l ecran. Au clavier, il doit rester.
+const cadreContexte = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const tel = await cadreContexte.newPage();
+await tel.addInitScript(() => { window.__allowPrefs = true; });
+await tel.goto('file://' + path.join(here, 'home.html'));
+await tel.evaluate(stub);
+await tel.evaluate(script);
+await tel.waitForSelector('.mc-prefs-open', { state: 'attached', timeout: 8000 });
+const cadreDuFocus = () => tel.evaluate(() => ({
+  surLeBouton: document.activeElement.classList.contains('mc-prefs-open'),
+  cadre: getComputedStyle(document.activeElement).outlineStyle
+}));
+await tel.tap('.mc-prefs-open');
+await tel.tap('.mc-prefs-close');
+const cadreDoigt = await cadreDuFocus();
+noteLotE('LOT E 10: au doigt, pas de cadre reste sur Personnaliser',
+  cadreDoigt.surLeBouton && cadreDoigt.cadre === 'none', cadreDoigt);
+await tel.keyboard.press('Enter');
+await tel.focus('.mc-prefs-close');
+await tel.keyboard.press('Enter');
+const cadreClavier = await cadreDuFocus();
+noteLotE('LOT E 10: au clavier, le cadre reste sur Personnaliser',
+  cadreClavier.surLeBouton && cadreClavier.cadre === 'solid', cadreClavier);
+await cadreContexte.close();
+
 // 8 : aucune bibliotheque publiee, aucune recherche partout.
 const sansBiblio = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 sansBiblio.on('pageerror', e => errors.push('pageerror(lot E biblio): ' + e.message));

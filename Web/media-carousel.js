@@ -769,6 +769,8 @@
             '.mc-row .mc-prefs-open:hover,.mc-row .mc-prefs-open:focus{opacity:1;}',
             '.mc-row.mc-prefs-only .sectionTitle{opacity:.6;font-size:1em;}',
             '.mc-prefs-open:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
+            /* Panneau refermé au doigt ou à la souris : le bouton reprend le focus, sans cadre. */
+            '.mc-prefs-open:focus:not(:focus-visible){outline:none;}',
             /* Pas de `gap` (Tizen) : des marges. */
             '.mc-row .mc-prefs-tile{flex:0 0 auto;align-self:center;width:var(--mc-poster-width,10em);',
             'margin:0 0 0 1em;padding:1em .6em;border:0;border-radius:8px;cursor:pointer;',
