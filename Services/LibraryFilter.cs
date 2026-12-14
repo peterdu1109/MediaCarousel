@@ -20,15 +20,18 @@ public static class LibraryFilter
     /// <summary>
     /// Indique si un élément doit être écarté des classements.
     /// </summary>
+    /// <param name="libraryManager">Gestionnaire de bibliothèque.</param>
     /// <param name="item">L'élément examiné.</param>
     /// <param name="excludedLibraries">Les identifiants des bibliothèques exclues.</param>
     /// <param name="excludeChannelContent">Vrai pour écarter le contenu des plugins de chaîne.</param>
     /// <returns>Vrai si l'élément doit être ignoré.</returns>
     public static bool IsExcluded(
+        ILibraryManager libraryManager,
         BaseItem item,
         IReadOnlyCollection<Guid> excludedLibraries,
         bool excludeChannelContent)
     {
+        ArgumentNullException.ThrowIfNull(libraryManager);
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(excludedLibraries);
 
@@ -52,8 +55,11 @@ public static class LibraryFilter
             return false;
         }
 
-        var topParent = item.GetTopParent();
-        return topParent is not null && excludedLibraries.Contains(topParent.Id);
+        // Les bibliothèques de l'élément, et non son dossier de tête : celui-ci est le dossier
+        // physique, dont l'identifiant n'est pas celui que la page de réglages enregistre.
+        return LibraryScope.IsExcluded(
+            libraryManager.GetCollectionFolders(item).Select(library => library.Id),
+            excludedLibraries);
     }
 
     /// <summary>

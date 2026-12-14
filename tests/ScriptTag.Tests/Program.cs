@@ -1220,6 +1220,16 @@ var portee = LibraryScope.Allowed(new[] { bibA, bibB, bibA, Guid.Empty }, new Ha
 Check("AUDIT: la portee des requetes retire les bibliotheques exclues", portee.Length == 1 && portee[0] == bibA);
 Check("AUDIT: tout exclu donne une portee vide", LibraryScope.Allowed(new[] { bibA }, new HashSet<Guid> { bibA }).Length == 0);
 
+// Un film d'une bibliotheque exclue restait classe : l'exclusion comparait l'identifiant de la
+// bibliotheque a celui du dossier physique de l'element. Elle porte sur ses bibliotheques.
+// Le branchement sur Jellyfin (GetCollectionFolders) n'est pas jouable ici : essaye sur serveur.
+Check("EXCLUSION: un element d'une bibliotheque exclue est ecarte",
+    LibraryScope.IsExcluded(new[] { bibB }, new HashSet<Guid> { bibB }));
+Check("EXCLUSION: un element aussi present dans une bibliotheque gardee reste",
+    !LibraryScope.IsExcluded(new[] { bibA, bibB }, new HashSet<Guid> { bibB }));
+Check("EXCLUSION: un element sans bibliotheque n'est pas tenu pour exclu",
+    !LibraryScope.IsExcluded(Array.Empty<Guid>(), new HashSet<Guid> { bibB }));
+
 // Sans exclusion, le script interrogeait /Items sur tout le serveur : les titres des plugins de
 // chaine entraient dans « Parce que tu as regarde » et les rangees de genre.
 var bibs = new (Guid, string?)[] { (bibA, "movies"), (bibB, null) };

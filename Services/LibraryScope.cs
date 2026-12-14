@@ -38,6 +38,22 @@ public static class LibraryScope
     }
 
     /// <summary>
+    /// Dit si un élément est écarté d'après les bibliothèques qui le contiennent : il l'est quand
+    /// elles sont toutes exclues, comme une requête restreinte par <see cref="Allowed"/>.
+    /// </summary>
+    /// <param name="itemLibraries">Les bibliothèques qui contiennent l'élément.</param>
+    /// <param name="excludedLibraries">Les identifiants des bibliothèques exclues.</param>
+    /// <returns>Vrai si l'élément doit être ignoré ; faux s'il n'est dans aucune bibliothèque.</returns>
+    public static bool IsExcluded(IEnumerable<Guid> itemLibraries, IReadOnlyCollection<Guid> excludedLibraries)
+    {
+        ArgumentNullException.ThrowIfNull(itemLibraries);
+        ArgumentNullException.ThrowIfNull(excludedLibraries);
+
+        var libraries = itemLibraries.ToArray();
+        return libraries.Length > 0 && libraries.All(excludedLibraries.Contains);
+    }
+
+    /// <summary>
     /// Donne les bibliothèques auxquelles le script restreint ses propres requêtes, avec ou sans
     /// exclusion : sans restriction, <c>/Items</c> renvoie aussi le contenu des plugins de chaîne.
     /// </summary>

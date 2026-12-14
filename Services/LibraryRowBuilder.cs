@@ -116,7 +116,7 @@ public sealed class LibraryRowBuilder
 
         var entries = candidates
             .Where(item => !played.Contains(item.Id)
-                && !LibraryFilter.IsExcluded(item, excludedLibraries, config.ExcludeChannelContent))
+                && !LibraryFilter.IsExcluded(_libraryManager, item, excludedLibraries, config.ExcludeChannelContent))
             .Take(size)
             .Select((item, index) => ToEntry(item, index + 1))
             .ToArray();
@@ -198,7 +198,7 @@ public sealed class LibraryRowBuilder
             }
 
             if (series is null
-                || LibraryFilter.IsExcluded(series, excludedLibraries, config.ExcludeChannelContent))
+                || LibraryFilter.IsExcluded(_libraryManager, series, excludedLibraries, config.ExcludeChannelContent))
             {
                 continue;
             }

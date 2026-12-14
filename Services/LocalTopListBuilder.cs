@@ -286,7 +286,7 @@ public sealed class LocalTopListBuilder
 
             // Le filtre porte sur la SÉRIE une fois l'épisode reporté sur elle : c'est elle
             // qui sera classée, et c'est donc sa provenance qui compte.
-            if (LibraryFilter.IsExcluded(target, excludedLibraries, excludeChannelContent))
+            if (LibraryFilter.IsExcluded(_libraryManager, target, excludedLibraries, excludeChannelContent))
             {
                 continue;
             }
@@ -367,7 +367,7 @@ public sealed class LocalTopListBuilder
             // Un élément disparu depuis la lecture — un fichier remplacé par une meilleure
             // qualité, typiquement — est retrouvé par son nom ; sinon, la lecture est écartée.
             var target = item is null
-                ? ResolveByName(row, namesCache, candidate => !LibraryFilter.IsExcluded(candidate, excludedLibraries, config.ExcludeChannelContent))
+                ? ResolveByName(row, namesCache, candidate => !LibraryFilter.IsExcluded(_libraryManager, candidate, excludedLibraries, config.ExcludeChannelContent))
                 : item is Episode episode && episode.SeriesId != Guid.Empty
                     ? ResolveSeries(episode.SeriesId, seriesCache) ?? item
                     : item;
@@ -377,7 +377,7 @@ public sealed class LocalTopListBuilder
                 continue;
             }
 
-            if (LibraryFilter.IsExcluded(target, excludedLibraries, config.ExcludeChannelContent))
+            if (LibraryFilter.IsExcluded(_libraryManager, target, excludedLibraries, config.ExcludeChannelContent))
             {
                 continue;
             }
