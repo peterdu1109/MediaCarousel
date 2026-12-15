@@ -37,6 +37,10 @@
     // jellyfin-web reconstruit le conteneur à chaque affichage.
     var CACHE_TTL = 5 * 60 * 1000;
 
+    // Au-delà de CACHE_TTL, une liste encore récente s'affiche telle quelle pendant qu'on la renouvelle ;
+    // passé ce délai, on attend le serveur comme avant.
+    var STALE_MAX = 30 * 60 * 1000;
+
     // Premier délai avant de réessayer un accueil resté sans rangée. Il double à chaque
     // rendu vide, jusqu'à CACHE_TTL ; une navigation le lève — voir render().
     var EMPTY_RETRY_DELAY = 2000;
@@ -321,6 +325,48 @@
         return 1.05 / (l + 0.05) >= 4.5 ? '#fff' : '#000';
     }
 
+    /**
+     * Couleur d'accent lisible sur le fond sombre des fenêtres : l'accent lui-même, éclairci vers le
+     * blanc seulement s'il manque de contraste. Le titre d'une fenêtre est écrit dans l'accent sur ce
+     * même accent voilé de noir : un accent sombre le rendait invisible. Le seuil de 3:1 est celui du
+     * grand texte et des éléments d'interface ; le violet par défaut (3,6) n'est donc pas touché.
+     * Le gabarit sombre de référence est celui de Jellyfin (#151a24).
+     */
+    function accentOnDark(hex) {
+        var h = String(hex).slice(1);
+
+        if (h.length === 3 || h.length === 4) {
+            h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+        }
+
+        if (h.length < 6) {
+            return hex;
+        }
+
+        var rgb = [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); });
+        var floor = 0.0102;
+
+        function luminance(channels) {
+            var l = channels.map(function (v) {
+                var c = v / 255;
+                return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+        }
+
+        for (var step = 0; step <= 20; step++) {
+            var mixed = rgb.map(function (v) { return Math.round(v + (255 - v) * step / 20); });
+
+            if ((luminance(mixed) + 0.05) / (floor + 0.05) >= 3) {
+                return step === 0
+                    ? hex
+                    : '#' + mixed.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+            }
+        }
+
+        return '#fff';
+    }
+
     function buildCss(accent, rankScale, rowScale) {
         var scale = rankScale || DEFAULT_RANK_SCALE;
 
@@ -332,6 +378,7 @@
             '.mc-row,.mc-prefs-backdrop,.mc-seerr-backdrop{',
             '--mc-accent:' + safeAccent(accent) + ';',
             '--mc-on-accent:' + onAccent(safeAccent(accent)) + ';',
+            '--mc-accent-text:' + accentOnDark(safeAccent(accent)) + ';',
             /* Repris du thème quand il l'expose ; sinon la valeur de `.padded-left`. */
             '--mc-side-padding:var(--sidePadding,3.3%);',
             '--mc-ease:cubic-bezier(.22,.61,.36,1);--mc-dur:.28s;',
@@ -609,7 +656,7 @@
             '.mc-seerr-head::before{content:"";position:absolute;left:0;top:0;right:0;bottom:0;',
             'background:rgba(0,0,0,.8);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}',
             '.mc-seerr-title{position:relative;margin:0 0 6px;font-size:1.8rem;font-weight:700;line-height:1.2;',
-            'color:var(--mc-accent);}',
+            'color:var(--mc-accent-text);}',
             '.mc-seerr-subtitle{position:relative;margin:0;font-size:1.4rem;font-weight:500;',
             'color:rgba(255,255,255,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
             /* Sur un écran étroit, marges et colonnes se resserrent : `min()` plutôt qu'un point
@@ -643,7 +690,7 @@
             '.mc-seerr-toggle:checked{background:var(--mc-accent);box-shadow:none;}',
             '.mc-seerr-toggle:checked::before{transform:translateX(18px);}',
             '.mc-seerr-toggle:disabled{opacity:.4;cursor:not-allowed;}',
-            '.mc-seerr-toggle:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
+            '.mc-seerr-toggle:focus{outline:2px solid var(--mc-accent-text);outline-offset:2px;}',
             '.mc-seerr-toggle:focus:not(:focus-visible){outline:none;}',
             /* Sans le `min-width:0` de Jellyfin Enhanced : c'est lui qui laisse, sur un écran
                étroit, un mot long déborder sur la colonne des épisodes. */
@@ -671,7 +718,7 @@
             'color:#fff;background:rgba(71,85,105,.8);border:1px solid rgba(148,163,184,.2);text-decoration:none;',
             'font-size:.875rem;font-weight:600;}',
             '.mc-seerr-link:hover{background:rgba(71,85,105,1);}',
-            '.mc-seerr-link:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
+            '.mc-seerr-link:focus{outline:2px solid var(--mc-accent-text);outline-offset:2px;}',
             '.mc-seerr-link:focus:not(:focus-visible){outline:none;}',
             '.mc-seerr-dialog .mc-seerr-note{margin:.6em 0;font-size:.9em;color:#94a3b8;}',
             /* Panne : en rouge, comme le message d'erreur de la fenêtre. */
@@ -690,7 +737,7 @@
             ' d=%22M3 6l5 5 5-5%22/%3E%3C/svg%3E");background-repeat:no-repeat;',
             'background-position:right 14px center;background-size:14px;}',
             '.mc-seerr-field select:hover{border-color:rgba(59,130,246,.4);background-color:#1e293b;}',
-            '.mc-seerr-field select:focus{outline:2px solid var(--mc-accent);outline-offset:2px;',
+            '.mc-seerr-field select:focus{outline:2px solid var(--mc-accent-text);outline-offset:2px;',
             'border-color:var(--mc-accent);}',
             '.mc-seerr-field option{background:#1e293b;color:#e2e8f0;}',
             '.mc-seerr-dialog .mc-seerr-message{min-height:1.2em;margin:.8em 0 0;font-size:.9em;color:#f87171;}',
@@ -711,7 +758,7 @@
             '.mc-seerr-foot .mc-seerr-cancel{color:#e2e8f0;background:rgba(71,85,105,.8);',
             'border:1px solid rgba(148,163,184,.2);}',
             '.mc-seerr-foot .mc-seerr-cancel:hover{background:rgba(71,85,105,1);}',
-            '.mc-seerr-foot button:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
+            '.mc-seerr-foot button:focus{outline:2px solid var(--mc-accent-text);outline-offset:2px;}',
             '.mc-seerr-foot button:focus:not(:focus-visible){outline:none;}',
             /* Téléphone : trois colonnes (interrupteur, nom et année avec les épisodes dessous,
                pastille), fenêtre presque pleine largeur. Sans cela le nom d'une saison était
@@ -795,7 +842,7 @@
             '.mc-prefs:focus{outline:none;}',
             '.mc-prefs-head{flex:0 0 auto;box-sizing:border-box;padding:20px 24px;padding:20px min(24px,5vw);',
             'background:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.8)),var(--mc-accent);}',
-            '.mc-prefs h2{margin:0 0 6px;font-size:1.8rem;font-weight:700;line-height:1.2;color:var(--mc-accent);}',
+            '.mc-prefs h2{margin:0 0 6px;font-size:1.8rem;font-weight:700;line-height:1.2;color:var(--mc-accent-text);}',
             '.mc-prefs .mc-prefs-hint{margin:0;font-size:.9rem;line-height:1.4;color:rgba(255,255,255,.85);}',
             '.mc-prefs-body{flex:1 1 auto;overflow-y:auto;padding:16px 24px;padding:16px min(24px,5vw);}',
             '.mc-prefs h3{margin:18px 0 8px;font-size:.75rem;font-weight:700;letter-spacing:.5px;',
@@ -3806,6 +3853,24 @@
             return Promise.resolve(entry.value);
         }
 
+        // Une liste périmée depuis peu s'affiche aussitôt et se renouvelle derrière : le retour sur
+        // l'accueil n'attend plus le serveur, qui répondait en plusieurs vagues. Pas pour une liste
+        // vide ni mise de côté (elles se rejouent), ni au-delà de STALE_MAX, où elle serait trop vieille.
+        if (entry && !entry.forget && !entry.ttl && entry.value.length && now - entry.time < STALE_MAX) {
+            if (!entry.refreshing) {
+                entry.refreshing = true;
+                fetchCached(key, path, params, now).then(null, function () { /* garde l'ancienne */ }).then(function () {
+                    entry.refreshing = false;
+                });
+            }
+
+            return Promise.resolve(entry.value);
+        }
+
+        return fetchCached(key, path, params, now);
+    }
+
+    function fetchCached(key, path, params, now) {
         return loadList(path, params).then(function (value) {
             if (value.length) {
                 cache[key] = { time: now, value: value };
@@ -4605,6 +4670,7 @@
 
         backdrop.style.setProperty('--mc-accent', value);
         backdrop.style.setProperty('--mc-on-accent', onAccent(value));
+        backdrop.style.setProperty('--mc-accent-text', accentOnDark(value));
     }
 
     /**

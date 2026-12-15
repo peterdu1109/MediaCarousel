@@ -3671,6 +3671,69 @@ noteLotE('LOT E 10: au clavier, le cadre reste sur Personnaliser',
   cadreClavier.surLeBouton && cadreClavier.cadre === 'solid', cadreClavier);
 await cadreContexte.close();
 
+// D49 : sur un accent sombre, le titre du panneau et le cadre de focus devenaient invisibles
+// (le fond du panneau est l accent voile de noir). Le defaut violet ne doit pas bouger.
+const contrasteAccent = async (accent) => {
+  const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  await page.addInitScript((a) => { window.__allowPrefs = true; window.__accent = a; }, accent);
+  await page.goto('file://' + path.join(here, 'home.html'));
+  await page.evaluate(stub);
+  await page.evaluate(script);
+  await page.waitForSelector('.mc-prefs-open', { state: 'attached', timeout: 8000 });
+  await page.click('.mc-prefs-open');
+  await page.waitForSelector('.mc-prefs h2');
+  await page.focus('.mc-prefs-close, .mc-prefs button');
+  const mesure = await page.evaluate(() => {
+    const rgb = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+    const lum = (c) => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const contre = (c, fond) => (Math.max(lum(c), lum(fond)) + 0.05) / (Math.min(lum(c), lum(fond)) + 0.05);
+    const titre = getComputedStyle(document.querySelector('.mc-prefs h2')).color;
+    const cadre = getComputedStyle(document.activeElement).outlineColor;
+    const accentBrut = getComputedStyle(document.querySelector('.mc-prefs')).getPropertyValue('--mc-accent').trim();
+    return { titre, cadre, accentBrut, titreContraste: contre(titre, 'rgb(21,26,36)'), cadreContraste: contre(cadre, 'rgb(21,26,36)') };
+  });
+  await page.close();
+  return mesure;
+};
+const accentSombre = await contrasteAccent('#1e1b4b');
+noteLotE('LOT E 11: sur un accent sombre, le titre du panneau tient 3:1',
+  accentSombre.titreContraste >= 3, accentSombre);
+const accentDefaut = await contrasteAccent('#775BF4');
+noteLotE('LOT E 11: l accent par defaut garde sa couleur',
+  accentDefaut.titre === 'rgb(119, 91, 244)', accentDefaut);
+
+// D50 : cinq minutes apres la derniere visite, le retour sur l accueil attendait le serveur avant
+// d afficher quoi que ce soit. La liste en memoire s affiche aussitot, puis se renouvelle derriere.
+const cacheTtl = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+await cacheTtl.goto('file://' + path.join(here, 'home.html'));
+await cacheTtl.evaluate(stub);
+await cacheTtl.evaluate(() => { const g = window.ApiClient.getJSON; window.ApiClient.getJSON = (u) => new Promise(r => setTimeout(r, 600)).then(() => g(u)); });
+await cacheTtl.evaluate(script);
+await cacheTtl.waitForSelector('.mc-row .mc-strip .card', { timeout: 12000 });
+await cacheTtl.waitForTimeout(800);
+const retourCache = await cacheTtl.evaluate(() => new Promise(resolve => {
+  const vrai = Date.now;
+  Date.now = () => vrai.call(Date) + 6 * 60 * 1000;
+  const avant = window.__calls.length;
+  document.querySelectorAll('.mc-row').forEach(r => r.remove());
+  const t0 = performance.now();
+  document.dispatchEvent(new Event('viewshow'));
+  const tick = () => {
+    if (document.querySelector('.mc-row .mc-strip .card') || performance.now() - t0 > 6000) {
+      const ms = Math.round(performance.now() - t0);
+      setTimeout(() => { Date.now = vrai; resolve({ ms, relances: window.__calls.length - avant }); }, 3000);
+      return;
+    }
+    setTimeout(tick, 5);
+  };
+  tick();
+}));
+await cacheTtl.close();
+noteLotE('LOT E 12: apres 5 minutes, les listes en memoire s affichent sans attendre une autre vague du serveur',
+  retourCache.ms < 1300, retourCache);
+noteLotE('LOT E 12: la liste en memoire est renouvelee derriere', retourCache.relances > 0, retourCache);
+
+
 // 8 : aucune bibliotheque publiee, aucune recherche partout.
 const sansBiblio = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 sansBiblio.on('pageerror', e => errors.push('pageerror(lot E biblio): ' + e.message));
@@ -4446,7 +4509,7 @@ check('ACCENT: le bouton Enregistrer lit ce jeton', Object.values(surAccent).eve
 const teintesFixes = ['#8b5cf6', '#4f46e5', '#7c3aed', '#c084fc', '#3b82f6'].filter(c => prefs.css.toLowerCase().indexOf(c) !== -1);
 check('ACCENT: plus de violet ou de bleu fixe dans la fenetre de demande (un seul accent)', teintesFixes.length === 0, teintesFixes);
 check('ACCENT: titre, cases cochees et bouton Demander suivent l accent',
-  /\.mc-seerr-title\{[^}]*color:var\(--mc-accent\)/.test(prefs.css)
+  /\.mc-seerr-title\{[^}]*color:var\(--mc-accent-text\)/.test(prefs.css)
   && /\.mc-seerr-toggle:checked\{background:var\(--mc-accent\)/.test(prefs.css)
   && /\.mc-seerr-send,\.mc-seerr-foot \.mc-seerr-next\{[^}]*background:var\(--mc-accent\);[^}]*color:var\(--mc-on-accent\)/.test(prefs.css), 'regles');
 // D11 : lisibilite et finitions.
