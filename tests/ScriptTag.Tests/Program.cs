@@ -1459,6 +1459,14 @@ var codeCollections = CodeSansCommentaires(Path.Combine("Services", "CollectionS
 Check("COLLECTIONS: l ordre d affichage suit le classement, a la creation comme ensuite",
     System.Text.RegularExpressions.Regex.Matches(codeCollections, @"KeepRankOrderAsync\(").Count == 3
     && codeCollections.Contains("DisplayOrder = RankOrder", StringComparison.Ordinal));
+// D48 : un classement devenu vide laissait l ancienne collection, visible de tous les comptes.
+Check("COLLECTIONS: un classement vide vide la collection qui a du contenu", CollectionRules.ShouldClearWhenEmpty(true, 3));
+Check("COLLECTIONS: rien a vider quand la collection est deja vide ou absente",
+    !CollectionRules.ShouldClearWhenEmpty(true, 0) && !CollectionRules.ShouldClearWhenEmpty(false, 0)
+    && !CollectionRules.ShouldClearWhenEmpty(false, 5));
+Check("COLLECTIONS: la synchronisation d un classement vide passe par la regle, sans sortie anticipee",
+    codeCollections.Contains("ShouldClearWhenEmpty(", StringComparison.Ordinal)
+    && !codeCollections.Contains("non synchronisée", StringComparison.Ordinal));
 var codeTopServeur = CodeSansCommentaires(Path.Combine("Services", "LocalTopListBuilder.cs"));
 var corpsParNom = CorpsEntre(codeTopServeur, "private BaseItem? ResolveByName(", "private BaseItem? ResolveSeries(");
 Check("LECTURES: un homonyme ecarte ne rend pas le nom ambigu",

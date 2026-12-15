@@ -68,8 +68,7 @@ public sealed class CollectionSynchronizer
 
         if (desired.Length == 0)
         {
-            _logger.LogInformation("Collection « {Name} » non synchronisée : aucun titre présent dans la bibliothèque.", collectionName);
-            return existingCollectionId;
+            return await ClearAsync(collectionName, existingCollectionId, cancellationToken).ConfigureAwait(false);
         }
 
         var boxSet = existingCollectionId == Guid.Empty
@@ -134,6 +133,29 @@ public sealed class CollectionSynchronizer
         }
 
         _logger.LogInformation("Collection « {Name} » synchronisée : {Count} titre(s).", collectionName, desired.Length);
+        return boxSet.Id;
+    }
+
+    /// <summary>
+    /// Vide la collection d'un classement devenu vide, sans la supprimer : son identifiant reste connu
+    /// et elle se remplit au prochain classement non vide.
+    /// </summary>
+    private async Task<Guid> ClearAsync(string collectionName, Guid existingCollectionId, CancellationToken cancellationToken)
+    {
+        var boxSet = existingCollectionId == Guid.Empty
+            ? null
+            : _libraryManager.GetItemById(existingCollectionId) as BoxSet;
+        var current = boxSet?.GetLinkedChildren().Select(i => i.Id).ToArray() ?? Array.Empty<Guid>();
+
+        if (boxSet is null || !CollectionRules.ShouldClearWhenEmpty(true, current.Length))
+        {
+            _logger.LogInformation("Collection « {Name} » : aucun titre du classement dans la bibliothèque, rien à vider.", collectionName);
+            return existingCollectionId;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await _collectionManager.RemoveFromCollectionAsync(boxSet.Id, current).ConfigureAwait(false);
+        _logger.LogInformation("Collection « {Name} » vidée : le classement ne contient plus aucun titre de la bibliothèque.", collectionName);
         return boxSet.Id;
     }
 

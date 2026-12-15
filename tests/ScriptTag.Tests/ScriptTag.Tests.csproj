@@ -51,6 +51,7 @@
     <Compile Include="../../Services/PluginDescription.cs" />
     <Compile Include="../../Services/LibraryScope.cs" />
     <Compile Include="../../Services/CollectionNaming.cs" />
+    <Compile Include="../../Services/CollectionRules.cs" />
     <Compile Include="../../Services/CatalogVisibility.cs" />
     <Compile Include="../../Services/RequestUser.cs" />
     <Compile Include="../../Services/BoundedCache.cs" />
