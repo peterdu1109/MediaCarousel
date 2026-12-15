@@ -61,14 +61,31 @@ public static class GlobalTopFallback
     }
 
     /// <summary>
+    /// Dit si un compte est soumis à un filtre de contenu, d'après ses réglages.
+    /// </summary>
+    /// <remarks>
+    /// Seuls comptent le plafond de classification, les étiquettes bloquées ou autorisées et le
+    /// blocage des non classés. Les bibliothèques accessibles n'y entrent pas : un titre absent
+    /// n'est dans aucune bibliothèque, et un compte limité à ses films et séries doit pouvoir
+    /// en demander.
+    /// </remarks>
+    /// <param name="hasMaxParentalRating">Le compte a un plafond de classification.</param>
+    /// <param name="blockedTags">Nombre d'étiquettes bloquées.</param>
+    /// <param name="allowedTags">Nombre d'étiquettes autorisées.</param>
+    /// <param name="blockUnratedKinds">Nombre de types d'éléments non classés bloqués.</param>
+    /// <returns>Vrai si un titre sans classification ni étiquettes ne peut lui être montré.</returns>
+    public static bool HasContentFilters(bool hasMaxParentalRating, int blockedTags, int allowedTags, int blockUnratedKinds)
+        => hasMaxParentalRating || blockedTags > 0 || allowedTags > 0 || blockUnratedKinds > 0;
+
+    /// <summary>
     /// Indique si les titres absents de la bibliothèque peuvent être montrés à un compte.
     /// </summary>
     /// <remarks>
     /// Un titre absent n'a ni classification ni étiquettes connues du serveur : rien ne permet
-    /// de vérifier qu'il respecte le contrôle parental. Un compte restreint ne voit donc que les
+    /// de vérifier qu'il respecte le contrôle parental. Un compte filtré ne voit donc que les
     /// titres présents, qui passent par <c>IsVisibleStandalone</c>.
     /// </remarks>
-    /// <param name="hasContentRestrictions">Vrai si le compte a un plafond de classification ou des étiquettes filtrées.</param>
+    /// <param name="hasContentRestrictions">Vrai si le compte a un filtre de contenu (voir <see cref="HasContentFilters"/>).</param>
     /// <returns>Vrai si les titres absents peuvent être montrés.</returns>
     public static bool ShowsAbsentEntries(bool hasContentRestrictions) => !hasContentRestrictions;
 }

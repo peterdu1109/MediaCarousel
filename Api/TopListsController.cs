@@ -300,7 +300,7 @@ public class TopListsController : ControllerBase
         var items = new List<TopListItemDto>(Math.Min(take, snapshot.Entries.Count));
         var libraryItems = new List<BaseItem>();
         var libraryTargets = new List<TopListItemDto>();
-        var showAbsent = GlobalTopFallback.ShowsAbsentEntries(user is not null && user.HasContentRestrictions());
+        var showAbsent = GlobalTopFallback.ShowsAbsentEntries(user is not null && UserContentFilters.Has(user));
 
         foreach (var entry in snapshot.Entries)
         {

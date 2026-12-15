@@ -1309,6 +1309,15 @@ Check("AUDIT: nom vide, pas de renommage", !CollectionNaming.NeedsRename("Top 10
 Check("AUDIT: un compte restreint ne recoit aucun titre absent", !GlobalTopFallback.ShowsAbsentEntries(true));
 Check("AUDIT: un compte sans restriction recoit les titres absents", GlobalTopFallback.ShowsAbsentEntries(false));
 
+// Un compte limité à certaines bibliothèques ne voyait aucun titre absent (serveur réel, 2026-12-15) :
+// HasContentRestrictions de Jellyfin compte aussi « toutes les bibliothèques » décoché.
+Check("ABSENTS: un compte limite par bibliotheques seulement voit les titres absents",
+    !GlobalTopFallback.HasContentFilters(false, 0, 0, 0));
+Check("ABSENTS: un plafond de classification masque les titres absents", GlobalTopFallback.HasContentFilters(true, 0, 0, 0));
+Check("ABSENTS: des etiquettes bloquees masquent les titres absents", GlobalTopFallback.HasContentFilters(false, 2, 0, 0));
+Check("ABSENTS: des etiquettes autorisees masquent les titres absents", GlobalTopFallback.HasContentFilters(false, 0, 1, 0));
+Check("ABSENTS: le blocage des non classes masque les titres absents", GlobalTopFallback.HasContentFilters(false, 0, 0, 3));
+
 Check("AUDIT: le nom d'affiche est compare avec sa casse", !PosterProxy.IsSameFile("abc.jpg", "ABC.jpg"));
 Check("AUDIT: le meme nom d'affiche est reconnu", PosterProxy.IsSameFile("abc.jpg", "abc.jpg"));
 
@@ -1467,6 +1476,13 @@ Check("COLLECTIONS: rien a vider quand la collection est deja vide ou absente",
 Check("COLLECTIONS: la synchronisation d un classement vide passe par la regle, sans sortie anticipee",
     codeCollections.Contains("ShouldClearWhenEmpty(", StringComparison.Ordinal)
     && !codeCollections.Contains("non synchronisée", StringComparison.Ordinal));
+var codeTopLists = CodeSansCommentaires(Path.Combine("Api", "TopListsController.cs"));
+var codeSeerrAbsents = CodeSansCommentaires(Path.Combine("Api", "SeerrController.cs"));
+Check("ABSENTS: classement et Seerr decident par les filtres de contenu, pas par HasContentRestrictions",
+    codeTopLists.Contains("UserContentFilters.Has(", StringComparison.Ordinal)
+    && codeSeerrAbsents.Contains("UserContentFilters.Has(", StringComparison.Ordinal)
+    && !codeTopLists.Contains("HasContentRestrictions", StringComparison.Ordinal)
+    && !codeSeerrAbsents.Contains("HasContentRestrictions", StringComparison.Ordinal));
 var codeTopServeur = CodeSansCommentaires(Path.Combine("Services", "LocalTopListBuilder.cs"));
 var corpsParNom = CorpsEntre(codeTopServeur, "private BaseItem? ResolveByName(", "private BaseItem? ResolveSeries(");
 Check("LECTURES: un homonyme ecarte ne rend pas le nom ambigu",

@@ -581,7 +581,7 @@ public class SeerrController : ControllerBase
         }
 
         var user = _userManager.GetUserById(userId);
-        return user is not null && GlobalTopFallback.ShowsAbsentEntries(user.HasContentRestrictions());
+        return user is not null && GlobalTopFallback.ShowsAbsentEntries(UserContentFilters.Has(user));
     }
 
     private Guid ResolveUserId()
