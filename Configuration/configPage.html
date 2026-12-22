@@ -1522,7 +1522,8 @@
                 }
 
                 /* Choix des comptes : combien en ont, et l'effacement pour tous, en deux temps. */
-                var resetArmed = false;
+                // Instant de l'armement, 0 : bouton au repos.
+                var resetArmed = 0;
 
                 function renderPrefsNote() {
                     var count = (status && status.CustomizedAccounts) || 0;
@@ -1535,14 +1536,27 @@
                 }
 
                 function wireResetAll() {
+                    // Quitter le bouton désarme : la confirmation ne reste pas en attente.
+                    field('mcResetAll').addEventListener('blur', function () {
+                        if (resetArmed) {
+                            resetArmed = 0;
+                            renderPrefsNote();
+                        }
+                    });
+
                     field('mcResetAll').addEventListener('click', function () {
                         if (!resetArmed) {
-                            resetArmed = true;
+                            resetArmed = Date.now();
                             renderPrefsNote();
                             return;
                         }
 
-                        resetArmed = false;
+                        // Le second clic d'un double-clic ne vaut pas confirmation.
+                        if (Date.now() - resetArmed < 500) {
+                            return;
+                        }
+
+                        resetArmed = 0;
                         ApiClient.ajax({
                             type: 'DELETE',
                             url: ApiClient.getUrl('MediaCarousel/UserPreferences/All'),

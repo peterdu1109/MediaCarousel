@@ -444,10 +444,22 @@ const idees = await page.evaluate(async () => {
     if (req.type === 'DELETE') { window.__suppressions.push(req.url); return Promise.resolve(2); }
     return ajaxAvant(req);
   };
-  q('#mcResetAll').click();
+  const remise = q('#mcResetAll');
+  // Perdre le focus desarme.
+  remise.focus();
+  remise.click();
+  remise.blur();
+  r.desarme = q('#mcResetAllLabel').textContent;
+  r.suppressionsDesarme = window.__suppressions.length;
+  remise.focus();
+  remise.click();
   r.confirmation = q('#mcResetAllLabel').textContent;
   r.rienAvantConfirmation = window.__suppressions.length;
-  q('#mcResetAll').click();
+  // Le second clic d'un double-clic ne compte pas.
+  remise.click();
+  r.rienAuDoubleClic = window.__suppressions.length;
+  await pause(600);
+  remise.click();
   await pause(100);
   r.suppressions = window.__suppressions.slice();
   r.resultat = q('#mcResetAllResult').textContent;
@@ -932,6 +944,10 @@ check('AIDE: le bouton masque les explications, puis les rend', idees.aideMasque
 check('CHIFFRES: un clic sur un chiffre mene a son reglage', idees.chiffreMeneAuReglage === 'AllowUserPreferences', idees.chiffreMeneAuReglage);
 check('COMPTES: la remise a zero demande une confirmation',
   /^Confirmer/.test(idees.confirmation) && idees.rienAvantConfirmation === 0, idees);
+check('COMPTES: un double-clic n efface rien',
+  idees.rienAuDoubleClic === 0, idees.rienAuDoubleClic);
+check('COMPTES: en quittant le bouton, la confirmation est desarmee',
+  /^Remettre/.test(idees.desarme) && idees.suppressionsDesarme === 0, [idees.desarme, idees.suppressionsDesarme]);
 check('COMPTES: confirmee, elle efface les choix de tous les comptes',
   idees.suppressions.join() === 'MediaCarousel/UserPreferences/All' && /2 compte/.test(idees.resultat), idees);
 check('LANGUE: la langue d affichage de Jellyfin prime sur le navigateur',
