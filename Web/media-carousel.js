@@ -3283,6 +3283,26 @@
         }
     }
 
+    // Affiches chargées d'avance au-delà de la carte qui prend le focus.
+    var POSTERS_AHEAD = 5;
+
+    /**
+     * La marge de l'observateur n'agit pas dans une bande qui défile : à la télécommande, chaque
+     * affiche n'arrivait qu'avec sa carte. Le focus d'une carte charge les suivantes.
+     */
+    function revealAhead(event) {
+        var card = event.target.closest ? event.target.closest('.card') : null;
+
+        for (var i = 0; card && i < POSTERS_AHEAD; i++) {
+            card = card.nextElementSibling;
+            var poster = card && card.querySelector('[data-mc-bg]');
+
+            if (poster) {
+                revealPoster(poster);
+            }
+        }
+    }
+
     function watchImages(root) {
         deferPosters(root);
 
@@ -3299,6 +3319,7 @@
 
         if (!root.mcWatchesImages) {
             root.mcWatchesImages = true;
+            root.addEventListener('focusin', revealAhead);
             root.addEventListener('load', function (event) {
                 if (event.target && event.target.tagName === 'IMG') {
                     ready(event.target);

@@ -3952,6 +3952,20 @@ await videExpiree.close();
 noteLotF('LOT F 8: liste vide expiree : l accueil revient sans l attendre', videDelai < 1200, videDelai);
 noteLotF('LOT F 8: la liste vide est renouvelee derriere et la rangee apparait a la visite suivante',
   videRenouvelee === true, videRenouvelee);
+// 9 : a la telecommande, les affiches des cartes suivantes sont prechargees.
+const affiches = await pageStub({}, { largeur: 360, tv: true });
+await affiches.waitForTimeout(900);
+const afficheEtat = () => affiches.evaluate(() =>
+  Array.from(document.querySelector('.mc-row .mc-strip').querySelectorAll(':scope > .card .cardImageContainer'))
+    .map(n => n.style.backgroundImage ? 1 : 0).join(''));
+const affichesAvant = await afficheEtat();
+await affiches.evaluate(() => document.querySelector('.mc-row .mc-strip > .card').focus({ preventScroll: true }));
+await affiches.waitForTimeout(300);
+const affichesApres = await afficheEtat();
+await affiches.close();
+noteLotF('LOT F 9: une carte focalisee charge les affiches des 5 suivantes, pas toute la bande',
+  affichesAvant.slice(3, 6) === '000' && affichesApres.slice(0, 6) === '111111' && /0$/.test(affichesApres),
+  { affichesAvant, affichesApres });
 
 await browser.close();
 
