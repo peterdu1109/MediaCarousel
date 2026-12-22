@@ -3870,9 +3870,11 @@
         }
 
         // Une liste périmée depuis peu s'affiche aussitôt et se renouvelle derrière : le retour sur
-        // l'accueil n'attend plus le serveur, qui répondait en plusieurs vagues. Pas pour une liste
-        // vide ni mise de côté (elles se rejouent), ni au-delà de STALE_MAX, où elle serait trop vieille.
-        if (entry && !entry.forget && !entry.ttl && entry.value.length && now - entry.time < STALE_MAX) {
+        // l'accueil n'attend plus le serveur, qui répondait en plusieurs vagues. Une liste vide du
+        // plugin aussi : sinon tout l'accueil l'attendait toutes les 45 s (un rendu qui ne pose rien
+        // l'oublie, on attend alors le serveur). Pas pour une réponse de /Items mise de côté, ni
+        // au-delà de STALE_MAX, où elle serait trop vieille.
+        if (entry && !entry.forget && now - entry.time < STALE_MAX) {
             if (!entry.refreshing) {
                 entry.refreshing = true;
                 fetchCached(key, path, params, now).then(null, function () { /* garde l'ancienne */ }).then(function () {

@@ -3918,6 +3918,40 @@ const sansRien = await notes({ __returningEmpty: true, __noHistory: true });
 noteLotF('LOT F 5: liste vide : « Rien a montrer pour l instant », comme avant',
   sansRien.notes.returning === 'Rien à montrer pour l\'instant' && sansRien.notes.because === 'Rien à montrer pour l\'instant',
   sansRien);
+const reconstruire = (vue) => vue.evaluate(() => {
+  document.querySelector('#homeTab .homeSectionsContainer').innerHTML =
+    '<div class="verticalSection section0"><div class="card" data-type="CollectionFolder">Films</div></div>'
+    + '<div class="verticalSection section1"></div>';
+  document.dispatchEvent(new Event('viewshow'));
+});
+// Temps mis par les rangees a revenir apres une reconstruction de l'accueil.
+const delaiRetour = async (vue) => {
+  await vue.evaluate(() => { window.__t0 = performance.now(); });
+  await reconstruire(vue);
+  await vue.waitForSelector('.mc-row .card', { state: 'attached', timeout: 12000 });
+  return vue.evaluate(() => Math.round(performance.now() - window.__t0));
+};
+
+// 8 : liste vide expiree (45 s) : servie aussitot, renouvelee derriere.
+const videExpiree = await pageStub({ __returningEmpty: true });
+await videExpiree.waitForTimeout(900);
+await videExpiree.evaluate(() => {
+  const vrai = Date.now;
+  Date.now = () => vrai.call(Date) + 46000;
+  window.__returningEmpty = false;
+  const lire = window.ApiClient.getJSON;
+  window.ApiClient.getJSON = (u) => u.indexOf('Rows/Returning') !== -1
+    ? new Promise(r => setTimeout(r, 1800)).then(() => lire(u)) : lire(u);
+});
+const videDelai = await delaiRetour(videExpiree);
+await videExpiree.waitForTimeout(2200);
+await delaiRetour(videExpiree);
+const videRenouvelee = await videExpiree.evaluate(() =>
+  Array.from(document.querySelectorAll('.mc-row h2')).some(h => h.textContent === 'De retour cette semaine'));
+await videExpiree.close();
+noteLotF('LOT F 8: liste vide expiree : l accueil revient sans l attendre', videDelai < 1200, videDelai);
+noteLotF('LOT F 8: la liste vide est renouvelee derriere et la rangee apparait a la visite suivante',
+  videRenouvelee === true, videRenouvelee);
 
 await browser.close();
 
