@@ -930,6 +930,13 @@
             '.layout-tv .mc-seerr-season-year,.layout-tv .mc-seerr-season-episodes,',
             '.layout-tv .mc-seerr-season-state,.layout-tv .mc-seerr-link,.layout-tv .mc-seerr-foot button{font-size:1rem;}',
             '.layout-tv .mc-seerr-season.mc-seerr-season-locked{opacity:.8;}',
+            /* « Mes rangées » aussi : aide, sous-titres, mention sous une rangée et pied à 1rem. */
+            '.layout-tv .mc-prefs .mc-prefs-hint,.layout-tv .mc-prefs h3,.layout-tv .mc-prefs .mc-prefs-empty,',
+            '.layout-tv .mc-prefs .mc-prefs-foot button{font-size:1rem;}',
+            /* La pastille sélectionnée se distinguait mal de la pastille choisie : elle grossit. */
+            '.layout-tv .mc-prefs .mc-prefs-swatch:focus{transform:scale(1.25);}',
+            // Le panneau qui défile jusqu'à elle lui garde la place de grossir : sinon son bas était rogné.
+            '.layout-tv .mc-prefs-body{scroll-padding:16px 0;}',
             '.layout-tv .mc-seerr-season.mc-seerr-season-locked:focus{outline:3px solid #fff;outline-offset:2px;}',
             '.layout-tv .mc-seerr-subtitle{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;',
             '-webkit-box-orient:vertical;}',

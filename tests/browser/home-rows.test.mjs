@@ -4047,6 +4047,36 @@ const cadreTv = await cadreActif(tvPanneau);
 noteLotF('LOT F 11: TV, le cadre blanc de 3 px garde la priorite, meme apres un clic',
   cadreTv.style === 'solid' && cadreTv.largeur === '3px' && cadreTv.couleur === 'rgb(255, 255, 255)', cadreTv);
 await tvPanneau.close();
+// 12 et 13 : lisibilite de « Mes rangees » a la television.
+const tvLisible = await pageStub({ __allowPrefs: true, __accent: '#1e1b4b', __returningEmpty: true }, { tv: true, pret: '.mc-prefs-tile' });
+await tvLisible.waitForTimeout(800);
+await tvLisible.click('.mc-prefs-tile');
+await tvLisible.waitForSelector('.mc-prefs');
+await tvLisible.waitForTimeout(700);
+const textesTv = await tvLisible.evaluate(() => {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const panneau = document.querySelector('.mc-prefs');
+  return Array.from(panneau.querySelectorAll('.mc-prefs-hint, h3, .mc-prefs-empty, .mc-prefs-foot button, li label span, .mc-prefs-field-head label, output'))
+    .map(e => ({ quoi: e.className || e.tagName, taille: parseFloat(getComputedStyle(e).fontSize), rem }))
+    .filter(e => e.taille < rem - 0.01);
+});
+const vuesTv = await tvLisible.evaluate(() => document.querySelectorAll('.mc-prefs .mc-prefs-empty').length);
+noteLotF('LOT F 12: TV, aucun texte de « Mes rangees » sous 1rem', textesTv.length === 0 && vuesTv > 0, { textesTv, vuesTv });
+const pastille = await tvLisible.evaluate(() => {
+  const corps = document.querySelector('.mc-prefs-body');
+  return Array.from(document.querySelectorAll('.mc-prefs-swatch')).map((s) => {
+    s.focus();
+    const t = getComputedStyle(s).transform;
+    const r = s.getBoundingClientRect();
+    const c = corps.getBoundingClientRect();
+    const style = getComputedStyle(s);
+    const marge = (parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)) * 1.25;
+    return { t, entiere: r.left - marge >= c.left && r.right + marge <= c.right && r.top - marge >= c.top && r.bottom + marge <= c.bottom };
+  });
+});
+noteLotF('LOT F 13: TV, la pastille selectionnee grossit (1,25) sans etre coupee',
+  pastille.length > 1 && pastille.every(p => p.t === 'matrix(1.25, 0, 0, 1.25, 0, 0)' && p.entiere), pastille);
+await tvLisible.close();
 
 await browser.close();
 
