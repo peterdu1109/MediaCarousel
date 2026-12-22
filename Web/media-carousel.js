@@ -71,6 +71,8 @@
     // relancer un sans navigation : voir render().
     var emptyStreak = 0;
     var emptyUntil = 0;
+    // Rangées dont la liste a échoué au dernier rendu : « Mes rangées » ne les dit pas vides.
+    var failedRows = {};
     var sequence = 0;
     var supportsSmoothScroll = typeof document.documentElement.style.scrollBehavior === 'string';
 
@@ -1472,6 +1474,7 @@
             'prefs.reset': 'Réinitialiser',
             'prefs.confirm': 'Confirmer',
             'prefs.empty': 'Rien à montrer pour l\'instant',
+            'prefs.failed': 'Indisponible pour l\'instant',
             'prefs.rows': 'Rangées',
             'prefs.look': 'Apparence',
             'prefs.custom': 'Couleur personnalisée',
@@ -1588,6 +1591,7 @@
             'prefs.reset': 'Reset',
             'prefs.confirm': 'Confirm',
             'prefs.empty': 'Nothing to show yet',
+            'prefs.failed': 'Unavailable for now',
             'prefs.rows': 'Rows',
             'prefs.look': 'Appearance',
             'prefs.custom': 'Custom color',
@@ -3950,6 +3954,13 @@
         });
     }
 
+    /** Rejette une réponse en panne : la rangée « Parce que » doit la distinguer d'un historique vide. */
+    function failWith(items) {
+        if (items.failed) {
+            throw new Error('/Items indisponible');
+        }
+    }
+
     function lastPlayedTime(item) {
         var date = item && item.UserData && item.UserData.LastPlayedDate;
         var time = date ? Date.parse(date) : NaN;
@@ -4001,6 +4012,7 @@
         }, function (a, b) {
             return lastPlayedTime(b) - lastPlayedTime(a);
         }).then(function (items) {
+            failWith(items);
             var item = items[0];
 
             if (item && item.Type === 'Episode') {
@@ -4026,6 +4038,7 @@
             EnableImages: false,
             EnableTotalRecordCount: false
         }).then(function (items) {
+            failWith(items);
             var series = items[0];
             return series && series.Genres && series.Genres.length ? series : null;
         });
@@ -4136,7 +4149,8 @@
 
     /**
      * Enchaîne les deux requêtes de la rangée personnalisée. Renvoie null dès que l'une
-     * des deux ne donne rien : la rangée est alors simplement absente.
+     * des deux ne donne rien : la rangée est alors simplement absente. Une panne renvoie
+     * `{ failed: true }`.
      */
     function loadBecause(opts) {
         return loadLastWatched().then(function (seed) {
@@ -4145,10 +4159,11 @@
             }
 
             return loadBecauseItems(seed, opts.BecauseRowSize || 20).then(function (items) {
+                failWith(items);
                 return items.length ? { seed: seed, items: items } : null;
             });
         }).then(null, function () {
-            return null;
+            return { failed: true };
         });
     }
 
@@ -4172,6 +4187,17 @@
 
         return Promise.all(requests).then(function (results) {
             var rows = [];
+
+            failedRows = {
+                local: results[0].failed,
+                alltime: results[1].failed,
+                global: results[2].failed || results[8].failed,
+                returning: results[3].failed,
+                neverplayed: results[4].failed,
+                studios: results[5].failed,
+                genres: results[6].failed,
+                because: !!results[7] && results[7].failed
+            };
 
             function addRanked(entries, title) {
                 if (entries.length) {
@@ -4223,7 +4249,7 @@
                 // Rangée personnalisée : absente tant que l'utilisateur n'a terminé aucun
                 // film, ou si aucun autre titre ne partage ses genres.
                 because: function () {
-                    if (results[7] && results[7].items.length) {
+                    if (results[7] && results[7].items && results[7].items.length) {
                         rows.push(buildRow(
                             becauseTitle(opts.BecauseRowTitle, results[7].seed.Name),
                             results[7].items.map(buildPlainCard).join('')));
@@ -4507,7 +4533,7 @@
             // Une section native est déplaçable mais pas masquable ici : c'est Jellyfin
             // qui décide de sa présence, dans les préférences du compte.
             var checked = toggle ? (opts[toggle] !== false) : true;
-            var note = toggle && checked && !built[id] ? t('prefs.empty') : '';
+            var note = toggle && checked && !built[id] ? t(failedRows[id] ? 'prefs.failed' : 'prefs.empty') : '';
 
             // `mc-prefs-band` : une ligne d'arrêts de la télécommande (voir `wirePrefsKeys`).
             html += '<li class="mc-prefs-band" data-row="' + escapeHtml(id) + '">'

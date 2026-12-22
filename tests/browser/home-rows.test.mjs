@@ -3880,6 +3880,44 @@ const serieOptions = await demandeAvantOptions('66732', false);
 noteLotF('LOT F 3: serie, saisons arrivees mais options en route : meme garde, puis la demande part',
   serieOptions.avant.aria === 'true' && serieOptions.avant.demandes.length === 0
     && !!serieOptions.apres && serieOptions.apres.demandes.length === 1, serieOptions);
+const pageStub = async (globals, { largeur = 1280, hauteur = 900, tv = false, pret = '.mc-row .card' } = {}) => {
+  const vue = await browser.newPage({ viewport: { width: largeur, height: hauteur } });
+  vue.on('pageerror', e => errors.push('pageerror(lot F): ' + e.message));
+  await vue.goto('file://' + path.join(here, 'home.html'));
+  await vue.evaluate(({ g, tv }) => {
+    Object.assign(window, g);
+    if (tv) { document.documentElement.classList.add('layout-tv'); }
+  }, { g: globals, tv });
+  await vue.evaluate(stub);
+  await vue.evaluate(script);
+  await vue.waitForSelector(pret, { state: 'attached', timeout: 8000 });
+  return vue;
+};
+// 5 : une liste en panne ne se lit pas « Rien a montrer ».
+const notes = async (globals) => {
+  const vue = await pageStub(Object.assign({ __allowPrefs: true }, globals), { pret: '.mc-prefs-open' });
+  await vue.waitForTimeout(800);
+  const lues = await vue.evaluate(() => {
+    const avant = window.__calls.length;
+    document.querySelector('.mc-prefs-open').click();
+    const sortie = {};
+    document.querySelectorAll('.mc-prefs li').forEach((li) => {
+      const n = li.querySelector('.mc-prefs-empty');
+      if (n) { sortie[li.getAttribute('data-row')] = n.textContent; }
+    });
+    return { notes: sortie, requetes: window.__calls.length - avant };
+  });
+  await vue.close();
+  return lues;
+};
+const enPanne = await notes({ __returningFail: true, __itemsFail: true });
+noteLotF('LOT F 5: liste en echec (De retour, Parce que) : « Indisponible pour l instant », sans nouveau rendu',
+  enPanne.notes.returning === 'Indisponible pour l\'instant' && enPanne.notes.because === 'Indisponible pour l\'instant'
+    && enPanne.requetes === 0, enPanne);
+const sansRien = await notes({ __returningEmpty: true, __noHistory: true });
+noteLotF('LOT F 5: liste vide : « Rien a montrer pour l instant », comme avant',
+  sansRien.notes.returning === 'Rien à montrer pour l\'instant' && sansRien.notes.because === 'Rien à montrer pour l\'instant',
+  sansRien);
 
 await browser.close();
 
