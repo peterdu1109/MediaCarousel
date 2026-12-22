@@ -1830,6 +1830,8 @@ await reprise.close();
 const navigation = await pageAudit();
 await navigation.waitForSelector('.mc-prefs-open');
 await navigation.click('.mc-prefs-open');
+// Une touche d'abord, comme a la telecommande : apres un simple clic, aucun cadre (LOT F 11).
+await navigation.keyboard.press('Tab');
 await navigation.focus('.mc-prefs-save');
 const panneauStyle = await navigation.evaluate(() => {
   const enregistrer = getComputedStyle(document.querySelector('.mc-prefs-save'));
@@ -3910,15 +3912,15 @@ const notes = async (globals) => {
   await vue.close();
   return lues;
 };
-const enPanne = await notes({ __returningFail: true, __itemsFail: true });
+const enPanneF = await notes({ __returningFail: true, __itemsFail: true });
 noteLotF('LOT F 5: liste en echec (De retour, Parce que) : « Indisponible pour l instant », sans nouveau rendu',
-  enPanne.notes.returning === 'Indisponible pour l\'instant' && enPanne.notes.because === 'Indisponible pour l\'instant'
-    && enPanne.requetes === 0, enPanne);
+  enPanneF.notes.returning === 'Indisponible pour l\'instant' && enPanneF.notes.because === 'Indisponible pour l\'instant'
+    && enPanneF.requetes === 0, enPanneF);
 const sansRien = await notes({ __returningEmpty: true, __noHistory: true });
 noteLotF('LOT F 5: liste vide : « Rien a montrer pour l instant », comme avant',
   sansRien.notes.returning === 'Rien à montrer pour l\'instant' && sansRien.notes.because === 'Rien à montrer pour l\'instant',
   sansRien);
-const reconstruire = (vue) => vue.evaluate(() => {
+const reconstruireF = (vue) => vue.evaluate(() => {
   document.querySelector('#homeTab .homeSectionsContainer').innerHTML =
     '<div class="verticalSection section0"><div class="card" data-type="CollectionFolder">Films</div></div>'
     + '<div class="verticalSection section1"></div>';
@@ -3927,7 +3929,7 @@ const reconstruire = (vue) => vue.evaluate(() => {
 // Temps mis par les rangees a revenir apres une reconstruction de l'accueil.
 const delaiRetour = async (vue) => {
   await vue.evaluate(() => { window.__t0 = performance.now(); });
-  await reconstruire(vue);
+  await reconstruireF(vue);
   await vue.waitForSelector('.mc-row .card', { state: 'attached', timeout: 12000 });
   return vue.evaluate(() => Math.round(performance.now() - window.__t0));
 };
@@ -4037,16 +4039,16 @@ noteLotF('LOT F 11: au clavier, cadre d une carte sur accent sombre a 3:1', cadr
 await sombre.close();
 
 // 11, en mode television.
-const tvPanneau = await pageStub({ __allowPrefs: true, __accent: '#1e1b4b', __returningEmpty: true }, { tv: true, pret: '.mc-prefs-tile' });
-await tvPanneau.waitForTimeout(800);
-await tvPanneau.click('.mc-prefs-tile');
-await tvPanneau.waitForSelector('.mc-prefs');
-await tvPanneau.waitForTimeout(700);
-await tvPanneau.click('.mc-prefs-down');
-const cadreTv = await cadreActif(tvPanneau);
+const tvPanneauF = await pageStub({ __allowPrefs: true, __accent: '#1e1b4b', __returningEmpty: true }, { tv: true, pret: '.mc-prefs-tile' });
+await tvPanneauF.waitForTimeout(800);
+await tvPanneauF.click('.mc-prefs-tile');
+await tvPanneauF.waitForSelector('.mc-prefs');
+await tvPanneauF.waitForTimeout(700);
+await tvPanneauF.click('.mc-prefs-down');
+const cadreTv = await cadreActif(tvPanneauF);
 noteLotF('LOT F 11: TV, le cadre blanc de 3 px garde la priorite, meme apres un clic',
   cadreTv.style === 'solid' && cadreTv.largeur === '3px' && cadreTv.couleur === 'rgb(255, 255, 255)', cadreTv);
-await tvPanneau.close();
+await tvPanneauF.close();
 // 12 et 13 : lisibilite de « Mes rangees » a la television.
 const tvLisible = await pageStub({ __allowPrefs: true, __accent: '#1e1b4b', __returningEmpty: true }, { tv: true, pret: '.mc-prefs-tile' });
 await tvLisible.waitForTimeout(800);
@@ -4062,7 +4064,7 @@ const textesTv = await tvLisible.evaluate(() => {
 });
 const vuesTv = await tvLisible.evaluate(() => document.querySelectorAll('.mc-prefs .mc-prefs-empty').length);
 noteLotF('LOT F 12: TV, aucun texte de « Mes rangees » sous 1rem', textesTv.length === 0 && vuesTv > 0, { textesTv, vuesTv });
-const pastille = await tvLisible.evaluate(() => {
+const pastilleF = await tvLisible.evaluate(() => {
   const corps = document.querySelector('.mc-prefs-body');
   return Array.from(document.querySelectorAll('.mc-prefs-swatch')).map((s) => {
     s.focus();
@@ -4075,7 +4077,7 @@ const pastille = await tvLisible.evaluate(() => {
   });
 });
 noteLotF('LOT F 13: TV, la pastille selectionnee grossit (1,25) sans etre coupee',
-  pastille.length > 1 && pastille.every(p => p.t === 'matrix(1.25, 0, 0, 1.25, 0, 0)' && p.entiere), pastille);
+  pastilleF.length > 1 && pastilleF.every(p => p.t === 'matrix(1.25, 0, 0, 1.25, 0, 0)' && p.entiere), pastilleF);
 await tvLisible.close();
 
 await browser.close();
