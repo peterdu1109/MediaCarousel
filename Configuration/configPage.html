@@ -197,6 +197,11 @@
                     .mcCfg-savebar-state::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--mc-warn); }
                     #mediaCarouselConfigPage .mcCfg-savebar button { margin: 0; width: auto; min-width: 150px; border-radius: 999px; }
                     @media (max-width: 480px) { .mcCfg-savebar-state span { display: none; } }
+                    /* Un échec s'écrit dans la barre, même sur téléphone : sur deux lignes s'il le faut. */
+                    .mcCfg-savebar.is-failed { flex-wrap: wrap; justify-content: center; width: max-content;
+                        box-sizing: border-box; border-radius: 22px; }
+                    .mcCfg-savebar.is-failed .mcCfg-savebar-state { white-space: normal; }
+                    .mcCfg-savebar.is-failed .mcCfg-savebar-state span { display: inline; }
 
                     .mcCfg-feedback { margin: 0 0 18px; padding: .8em 1em; border-radius: 8px;
                         border: 1px solid var(--mc-line-soft); background: var(--mc-surface); }
@@ -750,7 +755,7 @@
 
                     <!-- Barre visible seulement quand un réglage attend d'être enregistré. -->
                     <div class="mcCfg-savebar" id="mcSaveBar" aria-hidden="true">
-                        <div class="mcCfg-savebar-state"><span data-i18n="unsaved"></span></div>
+                        <div class="mcCfg-savebar-state"><span id="mcSaveState" data-i18n="unsaved"></span></div>
                         <button is="emby-button" type="submit" class="raised button-submit" id="mcSaveButton">
                             <span data-i18n="save"></span>
                         </button>
@@ -1585,8 +1590,16 @@
                     }
                 }
 
+                /* Un échec se dit aussi dans la barre : le message du haut de page est hors de
+                   l'écran quand on enregistre d'en bas. */
+                function setSaveFailed(failed) {
+                    field('mcSaveBar').classList.toggle('is-failed', failed);
+                    field('mcSaveState').textContent = t(failed ? 'saveFailed' : 'unsaved');
+                }
+
                 function setDirty(value) {
                     dirty = value;
+                    setSaveFailed(false);
                     if (dirty) {
                         placeSaveBar();
                     }
@@ -2499,6 +2512,7 @@
                     }, function () {
                         Dashboard.hideLoadingMsg();
                         say(t('saveFailed'));
+                        setSaveFailed(true);
                         return false;
                     });
                 }

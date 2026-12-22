@@ -835,6 +835,41 @@ const telephone = await page.evaluate(async () => {
 const flechesCentrees = await page.evaluate(() => Array.from(document.querySelectorAll('#mcRowOrder button'))
   .every(b => getComputedStyle(b).justifyContent === 'center' && getComputedStyle(b).alignItems === 'center'));
 
+// ENREGISTREMENT RATE — sur telephone, depuis la barre flottante : le message du haut de page
+// est hors de l'ecran, la barre doit le dire elle-meme.
+await page.evaluate(() => {
+  window.__majAvant = window.ApiClient.updatePluginConfiguration;
+  window.ApiClient.updatePluginConfiguration = () => Promise.reject(new Error('refus'));
+  const e = document.querySelector('#LocalTopSize');
+  e.value = '11';
+  e.dispatchEvent(new Event('change', { bubbles: true }));
+  document.querySelector('#mcSaveButton').click();
+});
+await page.waitForTimeout(500);
+const lireBarre = () => page.evaluate(() => {
+  const barre = document.querySelector('#mcSaveBar');
+  const texte = barre.querySelector('.mcCfg-savebar-state span');
+  const r = texte.getBoundingClientRect();
+  const b = barre.getBoundingClientRect();
+  return {
+    texte: texte.textContent, visible: barre.classList.contains('is-visible') && r.width > 0,
+    dansEcran: r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight
+      && b.left >= 0 && b.right <= window.innerWidth
+  };
+});
+const rate = await lireBarre();
+await page.evaluate(() => {
+  window.ApiClient.updatePluginConfiguration = window.__majAvant;
+  document.querySelector('#mcSaveButton').click();
+});
+await page.waitForTimeout(500);
+await page.evaluate(() => document.querySelector('#LocalTopSize').dispatchEvent(new Event('change', { bubbles: true })));
+const apresReussite = await lireBarre();
+await page.evaluate(() => {
+  document.querySelector('#mediaCarouselConfigForm').dispatchEvent(new Event('submit', { cancelable: true }));
+});
+await page.waitForTimeout(200);
+
 // MISE EN PAGE — revue sur le Jellyfin du PC le 2026-10-25, sur une page a part en largeur de bureau.
 const mise = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'fr-FR' });
 await mise.addInitScript(() => {
@@ -1261,6 +1296,11 @@ check('RECALCUL: le suivi continue au-dela de 10 secondes tant que le serveur ca
 check('RECALCUL: il s arrete quand le serveur a fini', apresFin === 0, apresFin);
 check('RECALCUL: quitter la page arrete le suivi', avantSortie === 1 && apresSortie === 0, [avantSortie, apresSortie]);
 check('aucune erreur js', errors.length === 0, errors);
+
+check('ENREGISTREMENT RATE: sur telephone, la barre le dit a l endroit du clic',
+  rate.texte === 'L\'enregistrement a échoué.' && rate.visible === true && rate.dansEcran === true, rate);
+check('ENREGISTREMENT RATE: une reussite efface l echec de la barre',
+  apresReussite.texte === 'Modifications non enregistrées' && apresReussite.visible === false, apresReussite);
 
 check('CALCUL DEJA EN COURS: il est suivi jusqu au bout',
   occupeSansChangement.suivi === 1 && occupeAvecChangement.suivi === 1 && occupeFin === 0,
