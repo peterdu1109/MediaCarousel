@@ -1771,6 +1771,19 @@ Check("TENDANCES: TMDB, films et series alternes selon le rang de chacun",
     string.Join(",", lesDeux.Select(t => t.TmdbId)) == "100,200,101,201,102,202,103,104"
     && lesDeux.Select(t => t.Rank).SequenceEqual(Enumerable.Range(1, 8)));
 
+// Le bouton d'une serie suit les memes saisons que la fenetre de demande.
+string SerieASaisons(string mediaInfo, int episodes = 10) => SeerrRules.ReadState("{\"id\":1399,\"seasons\":["
+    + "{\"seasonNumber\":1,\"episodeCount\":" + episodes + "},{\"seasonNumber\":2,\"episodeCount\":" + episodes + "}],"
+    + "\"mediaInfo\":" + mediaInfo + "}", "tv");
+Check("SEERR: une serie demandee et approuvee est « Demande », meme sans saisons sur le media",
+    SerieASaisons("""{"status":3,"seasons":[],"requests":[{"status":2,"seasons":[{"seasonNumber":1},{"seasonNumber":2}]}]}""") == "requested");
+Check("SEERR: une saison que le media ignore se demande, comme dans la fenetre",
+    SerieASaisons("""{"status":5,"seasons":[{"seasonNumber":1,"status":5}]}""") == "request-missing");
+Check("SEERR: une serie bloquee le reste, saisons listees ou non",
+    SerieASaisons("""{"status":6,"seasons":[]}""") == "blocked");
+Check("SEERR: des saisons sans episode : l'etat du media fait foi",
+    SerieASaisons("""{"status":2}""", episodes: 0) == "pending");
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 

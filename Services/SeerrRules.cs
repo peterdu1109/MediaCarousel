@@ -229,6 +229,18 @@ public static class SeerrRules
             return MovieState(status, Downloads(info).Count > 0);
         }
 
+        // Les mêmes saisons, et les mêmes statuts, que la fenêtre de demande (ReadSeasons) : une
+        // demande approuvée ne figure d'abord que dans mediaInfo.requests, et le bouton d'une
+        // série demandée revenait à « Demander ». Une série bloquée le reste.
+        var statuses = SeasonStatuses(info);
+        var offered = OfferedSeasons(document.RootElement, includeSpecials)
+            .Select(season => (Number: season.Number, Status: statuses.TryGetValue(season.Number, out var known) ? known : Unknown))
+            .ToList();
+        if (status != Blocked && offered.Any(s => s.Number > 0))
+        {
+            return SeasonsState(offered, includeSpecials);
+        }
+
         var seasons = new List<(int Number, int Status)>();
         if (info is { } media && media.TryGetProperty("seasons", out var list) && list.ValueKind == JsonValueKind.Array)
         {
@@ -365,30 +377,40 @@ public static class SeerrRules
         var downloading = Downloads(info);
         var result = new List<SeerrSeason>();
 
-        if (root.TryGetProperty("seasons", out var seasons) && seasons.ValueKind == JsonValueKind.Array)
+        foreach (var (number, season) in OfferedSeasons(root, includeSpecials))
         {
-            foreach (var season in seasons.EnumerateArray())
-            {
-                if (IntProperty(season, "seasonNumber") is not int number
-                    || (IntProperty(season, "episodeCount") ?? 0) <= 0
-                    || (number == 0 && !includeSpecials))
-                {
-                    continue;
-                }
-
-                var status = statuses.TryGetValue(number, out var known) ? known : Unknown;
-                result.Add(new SeerrSeason(
-                    number,
-                    SeasonName(season),
-                    Year(season),
-                    IntProperty(season, "episodeCount") ?? 0,
-                    SeasonState(status, downloading.Contains(number)),
-                    IsRequestable(status)));
-            }
+            var status = statuses.TryGetValue(number, out var known) ? known : Unknown;
+            result.Add(new SeerrSeason(
+                number,
+                SeasonName(season),
+                Year(season),
+                IntProperty(season, "episodeCount") ?? 0,
+                SeasonState(status, downloading.Contains(number)),
+                IsRequestable(status)));
         }
 
         result.Sort((a, b) => a.Number.CompareTo(b.Number));
         return result;
+    }
+
+    // Les saisons proposées à la demande : celles qui ont des épisodes, et les épisodes spéciaux
+    // seulement si Seerr les accepte.
+    private static IEnumerable<(int Number, JsonElement Season)> OfferedSeasons(JsonElement root, bool includeSpecials)
+    {
+        if (!root.TryGetProperty("seasons", out var seasons) || seasons.ValueKind != JsonValueKind.Array)
+        {
+            yield break;
+        }
+
+        foreach (var season in seasons.EnumerateArray())
+        {
+            if (IntProperty(season, "seasonNumber") is int number
+                && (IntProperty(season, "episodeCount") ?? 0) > 0
+                && (number > 0 || includeSpecials))
+            {
+                yield return (number, season);
+            }
+        }
     }
 
     /// <summary>
