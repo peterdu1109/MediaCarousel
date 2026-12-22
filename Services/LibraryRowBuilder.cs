@@ -85,6 +85,29 @@ public sealed class LibraryRowBuilder
             {
                 played.Add(id);
             }
+
+            // Un film commencé n'est plus « jamais vu », même sans être marqué lu. Le serveur
+            // rend la version réellement lancée : on retient aussi la principale, seule
+            // présente parmi les candidats.
+            foreach (var item in _libraryManager.GetItemList(new InternalItemsQuery(user)
+            {
+                IncludeItemTypes = new[] { BaseItemKind.Movie },
+                IsResumable = true,
+                Recursive = true,
+                EnableTotalRecordCount = false,
+                DtoOptions = new DtoOptions(false)
+                {
+                    EnableImages = false,
+                    EnableUserData = false
+                }
+            }))
+            {
+                played.Add(item.Id);
+                if (item is Video { PrimaryVersionId: { } primary })
+                {
+                    played.Add(primary);
+                }
+            }
         }
 
         var libraries = LibraryFilter.AllowedLibraryIds(_libraryManager, excludedLibraries);
@@ -122,7 +145,7 @@ public sealed class LibraryRowBuilder
             .ToArray();
 
         _logger.LogInformation(
-            "Rangée « jamais vu » : {Count} film(s) retenu(s) sur {Candidates} candidat(s), {Played} déjà lu(s).",
+            "Rangée « jamais vu » : {Count} film(s) retenu(s) sur {Candidates} candidat(s), {Played} déjà lu(s) ou commencé(s).",
             entries.Length,
             candidates.Count,
             played.Count);

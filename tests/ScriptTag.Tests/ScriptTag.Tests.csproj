@@ -12,7 +12,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Pour les quelques classes qui parlent au serveur (source TMDB) : leurs interfaces sont simulees dans Program.cs. Meme version que le plugin. -->
+    <!-- Pour les quelques classes qui parlent au serveur (source TMDB, rangees de la
+         bibliotheque) : leurs interfaces sont simulees dans Program.cs. Meme version que le plugin. -->
     <PackageReference Include="Jellyfin.Controller" Version="12.0.0" />
   </ItemGroup>
 
@@ -48,6 +49,8 @@
     <Compile Include="../../Providers/ITrendingProvider.cs" />
     <Compile Include="../../Providers/TmdbTrendingProvider.cs" />
     <Compile Include="../../Configuration/PluginConfiguration.cs" />
+    <Compile Include="../../Services/LibraryRowBuilder.cs" />
+    <Compile Include="../../Services/LibraryFilter.cs" />
     <Compile Include="../../Services/GlobalTopRematch.cs" />
     <Compile Include="../../Services/GlobalTopFallback.cs" />
     <Compile Include="../../Services/SettingsSignature.cs" />

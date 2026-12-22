@@ -5,6 +5,11 @@ using JellyfinCarouselPlugin.Configuration;
 using JellyfinCarouselPlugin.Models;
 using JellyfinCarouselPlugin.Providers;
 using JellyfinCarouselPlugin.Services;
+using System.Reflection;
+using Jellyfin.Database.Implementations.Entities;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Library;
 using Microsoft.Extensions.Logging.Abstractions;
 
 // Vérifie l'insertion de la balise script dans index.html : idempotence, migration depuis
@@ -1784,6 +1789,30 @@ Check("SEERR: une serie bloquee le reste, saisons listees ou non",
 Check("SEERR: des saisons sans episode : l'etat du media fait foi",
     SerieASaisons("""{"status":2}""", episodes: 0) == "pending");
 
+// « Jamais vu » : un film commence n'en est plus, meme s'il n'est pas marque lu.
+var filmLu = new Movie { Id = Guid.NewGuid(), Name = "lu" };
+var filmCommence = new Movie { Id = Guid.NewGuid(), Name = "commence" };
+var filmAutreVersion = new Movie { Id = Guid.NewGuid(), Name = "commence dans une autre version" };
+var filmNeuf = new Movie { Id = Guid.NewGuid(), Name = "neuf" };
+// Le serveur rend la version reellement lancee, qui n'est pas celle des candidats.
+var versionLancee = new Movie { Id = Guid.NewGuid(), Name = "4K", PrimaryVersionId = filmAutreVersion.Id };
+var bibliotheque = Faux.Creer<ILibraryManager>((methode, arguments) => methode switch
+{
+    "GetItemIds" => new List<Guid> { filmLu.Id },
+    "GetItemList" => arguments[0] is InternalItemsQuery { IsResumable: true, User: not null }
+        ? new List<BaseItem> { filmCommence, versionLancee }
+        : new List<BaseItem> { filmLu, filmCommence, filmAutreVersion, filmNeuf },
+    "GetUserRootFolder" => new FauxRacine(),
+    _ => throw new NotSupportedException(methode)
+});
+var comptes = Faux.Creer<IUserManager>((methode, _) => methode == "GetUsers"
+    ? new[] { new User("a", "auth", "reset") }
+    : throw new NotSupportedException(methode));
+var jamaisVu = new LibraryRowBuilder(bibliotheque, comptes, NullLogger<LibraryRowBuilder>.Instance)
+    .BuildNeverPlayed(new PluginConfiguration(), CancellationToken.None);
+Check("JAMAIS VU: un film avec une position de reprise est ecarte, comme un film lu",
+    string.Join(",", jamaisVu.Entries.Select(e => e.Name)) == "neuf");
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 
@@ -1824,4 +1853,30 @@ public sealed class FauxHttp(Func<string, string> reponse) : HttpMessageHandler,
     /// <inheritdoc />
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         => Task.FromResult(new HttpResponseMessage { Content = new StringContent(reponse(request.RequestUri!.ToString())) });
+}
+
+/// <summary>Interface du serveur simulee : seules les methodes attendues repondent.</summary>
+public class Faux : DispatchProxy
+{
+    private Func<string, object?[], object?> _reponse = (_, _) => null;
+
+    /// <summary>Cree une interface simulee.</summary>
+    public static T Creer<T>(Func<string, object?[], object?> reponse)
+        where T : class
+    {
+        var faux = Create<T, Faux>();
+        ((Faux)(object)faux)._reponse = reponse;
+        return faux;
+    }
+
+    /// <inheritdoc />
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        => _reponse(targetMethod!.Name, args ?? Array.Empty<object?>());
+}
+
+/// <summary>Racine d'un serveur a une seule bibliotheque.</summary>
+public sealed class FauxRacine : Folder
+{
+    /// <inheritdoc />
+    protected override IReadOnlyList<BaseItem> LoadChildren() => new BaseItem[] { new Folder { Id = Guid.NewGuid() } };
 }
