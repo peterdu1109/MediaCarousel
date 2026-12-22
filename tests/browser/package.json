@@ -7,6 +7,6 @@
     "test": "node home-rows.test.mjs && node config-page.test.mjs"
   },
   "devDependencies": {
-    "playwright": "^1.49.0"
+    "playwright": "^1.66.1"
   }
 }
