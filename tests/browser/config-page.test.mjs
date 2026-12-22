@@ -471,6 +471,44 @@ const idees = await page.evaluate(async () => {
   return r;
 });
 
+// LISTE — Trakt n'a qu'une liste (les tendances) : le champ « Liste » ne s'y propose pas, et la
+// valeur enregistree reste pour un retour a TMDB.
+const liste = await page.evaluate(async () => {
+  const q = (s) => document.querySelector(s);
+  const pause = (ms) => new Promise(r => setTimeout(r, ms));
+  const poser = (id, v) => {
+    const e = q('#' + id);
+    if (e.type === 'checkbox') { e.checked = v; } else { e.value = v; }
+    e.dispatchEvent(new Event('change'));
+  };
+  const lire = (id) => q('#' + id).type === 'checkbox' ? q('#' + id).checked : q('#' + id).value;
+  const champs = ['EnableGlobalTop', 'GlobalTopLibraryOnly', 'GlobalTopProvider', 'GlobalTopFeed'];
+  const avant = champs.map(lire);
+  const vu = () => ({
+    liste: q('#GlobalTopFeed').getClientRects().length > 0, active: !q('#GlobalTopFeed').disabled,
+    avertissement: !q('#hintUpcomingLibrary').hidden, valeur: q('#GlobalTopFeed').value
+  });
+  const r = {};
+  poser('EnableGlobalTop', true);
+  poser('GlobalTopLibraryOnly', true);
+  poser('GlobalTopFeed', 'Upcoming');
+  // Changer de source redessine l'etat.
+  poser('GlobalTopProvider', 'Tmdb');
+  r.tmdb = vu();
+  poser('GlobalTopProvider', 'Trakt');
+  r.trakt = vu();
+  window.__saved = null;
+  q('#mediaCarouselConfigForm').dispatchEvent(new Event('submit', { cancelable: true }));
+  await pause(200);
+  r.enregistre = window.__saved && window.__saved.GlobalTopFeed;
+  poser('GlobalTopProvider', 'Tmdb');
+  r.retour = vu();
+  champs.forEach((id, i) => poser(id, avant[i]));
+  q('#mediaCarouselConfigForm').dispatchEvent(new Event('submit', { cancelable: true }));
+  await pause(200);
+  return r;
+});
+
 // INTERRUPTEUR — retire de la page le 2026-10-25 : un serveur qui l'avait coupe doit le voir,
 // sinon ses rangees resteraient masquees sans aucun moyen de les rallumer.
 const interrupteur = await page.evaluate(async () => {
@@ -944,6 +982,12 @@ check('AIDE: le bouton masque les explications, puis les rend', idees.aideMasque
 check('CHIFFRES: un clic sur un chiffre mene a son reglage', idees.chiffreMeneAuReglage === 'AllowUserPreferences', idees.chiffreMeneAuReglage);
 check('COMPTES: la remise a zero demande une confirmation',
   /^Confirmer/.test(idees.confirmation) && idees.rienAvantConfirmation === 0, idees);
+check('LISTE: avec TMDB, le champ « Liste » est propose et l avertissement des prochaines sorties aussi',
+  liste.tmdb.liste && liste.tmdb.active && liste.tmdb.avertissement, liste);
+check('LISTE: avec Trakt, le champ est masque et hors du parcours, sans avertissement',
+  !liste.trakt.liste && !liste.trakt.active && !liste.trakt.avertissement, liste);
+check('LISTE: la valeur enregistree est gardee, et revient avec TMDB',
+  liste.enregistre === 'Upcoming' && liste.retour.liste && liste.retour.valeur === 'Upcoming', liste);
 check('COMPTES: un double-clic n efface rien',
   idees.rienAuDoubleClic === 0, idees.rienAuDoubleClic);
 check('COMPTES: en quittant le bouton, la confirmation est desarmee',

@@ -516,7 +516,8 @@
                                     <option value="Trakt">Trakt</option>
                                 </select>
                             </div>
-                            <div class="selectContainer">
+                            <!-- Trakt n'a que les tendances : le choix d'une liste n'y aurait aucun effet. -->
+                            <div class="selectContainer" data-show-if="GlobalTopProvider=Tmdb">
                                 <select is="emby-select" id="GlobalTopFeed" data-i18n-label="feed" aria-describedby="hintFeed">
                                     <option value="Trending" data-i18n="feedTrending"></option>
                                     <option value="NowPlaying" data-i18n="feedNowPlaying"></option>
@@ -868,7 +869,7 @@
                         feedTrending: 'Tendances du moment',
                         feedNowPlaying: 'À l\'affiche / en diffusion',
                         feedUpcoming: 'Prochaines sorties',
-                        hintFeed: 'Ce choix ne vaut que pour TMDB. Les prochaines sorties ne concernent que les films.',
+                        hintFeed: 'Les prochaines sorties ne concernent que les films.',
                         splitByType: 'Une rangée pour les films, une pour les séries',
                         titleMovies: 'Titre — films',
                         titleSeries: 'Titre — séries',
@@ -1093,7 +1094,7 @@
                         feedTrending: 'Trending now',
                         feedNowPlaying: 'In theaters / on air',
                         feedUpcoming: 'Upcoming',
-                        hintFeed: 'This choice only applies to TMDB. Upcoming releases are movies only.',
+                        hintFeed: 'Upcoming releases are movies only.',
                         splitByType: 'One row for movies, one for series',
                         titleMovies: 'Title — movies',
                         titleSeries: 'Title — series',
@@ -2079,7 +2080,8 @@
                 }
 
                 function upcomingOnLibrary() {
-                    return field('EnableGlobalTop').checked && field('GlobalTopFeed').value === 'Upcoming'
+                    return field('EnableGlobalTop').checked && field('GlobalTopProvider').value === 'Tmdb'
+                        && field('GlobalTopFeed').value === 'Upcoming'
                         && field('GlobalTopLibraryOnly').checked;
                 }
 
