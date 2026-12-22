@@ -1332,6 +1332,21 @@ const reduced = await calm.evaluate(() => {
 });
 await calm.close();
 
+// TV : le fondu de couleur des grands chiffres faisait saccader la Samsung (images de plus de
+// 50 ms mesurees avec et sans, 2026-12-22). La couleur change toujours au focus, mais d'un coup.
+const tvChiffre = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+tvChiffre.on('pageerror', e => errors.push('pageerror(tv chiffre): ' + e.message));
+await tvChiffre.goto('file://' + path.join(here, 'home.html'));
+await tvChiffre.evaluate(() => document.documentElement.classList.add('layout-tv'));
+await tvChiffre.evaluate(stub);
+await tvChiffre.evaluate(script);
+await tvChiffre.waitForFunction(() => document.querySelectorAll('.mc-row').length === 10, { timeout: 8000 });
+const chiffreTv = await tvChiffre.evaluate(() => {
+  const s = getComputedStyle(document.querySelector('.mc-row .mc-rank-glyph'));
+  return { duree: s.transitionDuration, propriete: s.transitionProperty };
+});
+await tvChiffre.close();
+
 // ---------------------------------------------------------------------------
 // COURSE : la mesure ne doit pas dependre de l'arrivee des sections natives.
 //
@@ -4097,6 +4112,10 @@ check('VISUEL: une image prete est opaque', styling.readyOpacity === '1', stylin
 check('VISUEL: accroche de defilement posee (proximity est la valeur normalisee de « x »)',
   /^x( proximity)?$/.test(styling.snapType), styling.snapType);
 check('CLAIR: fond sombre, aucun mode clair', styling.lightRows === 0, styling.lightRows);
+check('TV: le chiffre du rang change de couleur sans fondu',
+  chiffreTv.propriete === 'none', chiffreTv);
+check('HORS TV: le chiffre du rang garde son fondu',
+  motion.glyphTransition === 'stroke', motion.glyphTransition);
 check('CLAIR: fond clair detecte sur les 10 rangees', lightMode.flagged === 10, lightMode.flagged);
 check('CLAIR: le contour du chiffre s eclaircit pour tenir sur une page claire',
   lightMode.contourFonce === true, lightMode);

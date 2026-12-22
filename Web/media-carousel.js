@@ -560,6 +560,8 @@
             'stroke-linejoin:round;transition:stroke var(--mc-dur) var(--mc-ease);}',
             '.mc-row .card:hover .mc-rank-glyph,.mc-row .card:focus .mc-rank-glyph{',
             'stroke:var(--mc-accent);}',
+            /* TV : le fondu de ce contour faisait saccader la Samsung au déplacement. */
+            '.layout-tv .mc-row .mc-rank-glyph{transition:none;}',
 
             /* Titre présent chez la source externe mais absent du serveur : la carte
                n'est pas cliquable, l'affiche est atténuée, la seconde ligne le dit. */
