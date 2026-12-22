@@ -2070,7 +2070,9 @@
             + '</div>'
             + '<div class="mc-seerr-foot">'
             + '<button type="button" class="mc-seerr-cancel">' + t('cancel') + '</button>'
-            + '<button type="button" class="mc-seerr-send"' + (isTv ? ' disabled' : '') + '>' + t('dialog.send') + '</button>'
+            + '<button type="button" class="mc-seerr-send"' + (isTv ? ' disabled' : '')
+            // Options avancées en route : envoyer maintenant partirait sans le serveur ni le dossier à choisir.
+            + (seerrAdvanced ? ' aria-disabled="true"' : '') + '>' + t('dialog.send') + '</button>'
             + '</div></div>';
 
         // L'affiche du titre sert de fond à l'en-tête, sous le même voile sombre que chez
@@ -2420,13 +2422,21 @@
     }
 
     function loadAdvanced(backdrop, mediaType) {
+        // `aria-disabled` : la télécommande peut rester sur « Demander » pendant le chargement.
+        function ready() {
+            backdrop.querySelector('.mc-seerr-send').removeAttribute('aria-disabled');
+        }
+
         return seerrPost('Options', { MediaType: mediaType }).then(function (options) {
             if (backdrop.parentNode) {
                 fillServers(backdrop, (options && options.Servers) || []);
             }
+
+            ready();
         }, function () {
             // Sans options, la section reste cachée : la demande part avec les réglages par
             // défaut de Seerr, comme lorsque l'administrateur ne les propose pas.
+            ready();
         });
     }
 

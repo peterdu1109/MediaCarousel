@@ -3828,6 +3828,59 @@ noteLotE('LOT E 9: TV, toutes les rangees masquees, le focus reste atteignable',
   /mc-prefs-open/.test(focusLotE.actif), focusLotE);
 await lotEMasque.close();
 
+const lotFResultats = [];
+const noteLotF = (...mesure) => lotFResultats.push(mesure);
+// LOT F (2026-12-22) — correctifs demandes apres la passe complete. Chaque scenario a ete vu echouer avant son correctif.
+// 3 : « Demander » ne part pas avant que serveur, profil et dossier soient arrives.
+const demandeAvantOptions = async (tmdb, echec) => {
+  const vue = await pageSeerr({ __avance: true });
+  await vue.waitForFunction(etatSeerr(tmdb, 'request'));
+  await vue.evaluate(() => {
+    const vrai = window.ApiClient.ajax;
+    window.ApiClient.ajax = (req) => req.url.indexOf('MediaCarousel/Seerr/Options') === 0
+      ? new Promise((resolve, reject) => { window.__rendreOptions = (ko) => (ko ? reject({ status: 502 }) : vrai(req).then(resolve)); })
+      : vrai(req);
+  });
+  await vue.click('.mc-seerr[data-tmdb="' + tmdb + '"]');
+  await vue.waitForSelector('.mc-seerr-send');
+  if (tmdb === '66732') { await vue.waitForSelector('.mc-seerr-pick'); }
+  const etat = () => vue.evaluate(() => {
+    const send = document.querySelector('.mc-seerr-send');
+    const pick = document.querySelector('.mc-seerr-pick:not([disabled])');
+    if (pick && !pick.checked) { pick.click(); }
+    send.focus();
+    const focus = document.activeElement === send;
+    send.click();
+    return {
+      aria: send.getAttribute('aria-disabled'), focus,
+      demandes: window.__appels.filter(a => a.route === 'MediaCarousel/Seerr/Request').map(a => a.corps.ServerId)
+    };
+  });
+  const avant = await etat();
+  // La demande partie avant les options referme la fenetre : on ne continue que si elle est encore la.
+  let apres = null;
+  if (await vue.$('.mc-seerr-send')) {
+    await vue.evaluate((ko) => window.__rendreOptions(ko), echec);
+    await vue.waitForTimeout(150);
+    apres = await etat();
+  }
+  await vue.close();
+  return { avant, apres };
+};
+const filmOptions = await demandeAvantOptions('27205', false);
+noteLotF('LOT F 3: film, options en route : « Demander » aria-disabled, focalisable, clic sans effet',
+  filmOptions.avant.aria === 'true' && filmOptions.avant.focus && filmOptions.avant.demandes.length === 0, filmOptions.avant);
+noteLotF('LOT F 3: film, options arrivees : la demande part avec le serveur choisi',
+  !!filmOptions.apres && filmOptions.apres.demandes.length === 1 && filmOptions.apres.demandes[0] === 0, filmOptions);
+const filmSansOptions = await demandeAvantOptions('27205', true);
+noteLotF('LOT F 3: film, options en echec : « Demander » redevient actif',
+  filmSansOptions.avant.demandes.length === 0 && !!filmSansOptions.apres && filmSansOptions.apres.demandes.length === 1,
+  filmSansOptions);
+const serieOptions = await demandeAvantOptions('66732', false);
+noteLotF('LOT F 3: serie, saisons arrivees mais options en route : meme garde, puis la demande part',
+  serieOptions.avant.aria === 'true' && serieOptions.avant.demandes.length === 0
+    && !!serieOptions.apres && serieOptions.apres.demandes.length === 1, serieOptions);
+
 await browser.close();
 
 let failed = 0;
@@ -4627,6 +4680,7 @@ check('LOT B 30: telephone, saisons : fenetre a 96 %, episodes sous le nom, past
 check('LOT B 31: telephone, Mes rangees : aucun nom tronque, boutons dans le panneau, titre reduit',
   prefsTelMesure.tronques.length === 0 && prefsTelMesure.boutonsDansLePanneau && prefsTelMesure.titre <= 23, prefsTelMesure);
 lotEResultats.forEach((mesure) => check(...mesure));
+lotFResultats.forEach((mesure) => check(...mesure));
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');
