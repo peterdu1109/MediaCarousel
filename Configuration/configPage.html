@@ -1736,8 +1736,8 @@
                    s'y ajoute, lue par la condition nommée `playCount`, et les réglages que les
                    chiffres et les pastilles reflètent. */
                 function watchedFields() {
-                    var ids = ['EnableHomeRows', 'LocalTopWindowDays', 'AllowUserPreferences', 'GlobalTopProvider']
-                        .concat(rowToggles);
+                    var ids = ['EnableHomeRows', 'LocalTopWindowDays', 'AllowUserPreferences', 'GlobalTopProvider',
+                        'GlobalTopFeed'].concat(rowToggles);
                     var blocks = page.querySelectorAll('[data-show-if]');
 
                     for (var i = 0; i < blocks.length; i++) {

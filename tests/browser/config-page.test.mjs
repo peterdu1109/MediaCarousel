@@ -509,6 +509,32 @@ const liste = await page.evaluate(async () => {
   return r;
 });
 
+// PROCHAINES SORTIES — choisir la liste suffit a montrer l'avertissement, sans toucher a un
+// autre reglage ; revenir aux tendances le cache.
+const sorties = await page.evaluate(async () => {
+  const q = (s) => document.querySelector(s);
+  const poser = (id, v) => {
+    const e = q('#' + id);
+    if (e.type === 'checkbox') { e.checked = v; } else { e.value = v; }
+    e.dispatchEvent(new Event('change'));
+  };
+  const champs = ['EnableGlobalTop', 'GlobalTopLibraryOnly', 'GlobalTopProvider', 'GlobalTopFeed'];
+  const avant = champs.map(id => q('#' + id).type === 'checkbox' ? q('#' + id).checked : q('#' + id).value);
+  poser('EnableGlobalTop', true);
+  poser('GlobalTopLibraryOnly', true);
+  poser('GlobalTopProvider', 'Tmdb');
+  poser('GlobalTopFeed', 'Trending');
+  const r = {};
+  poser('GlobalTopFeed', 'Upcoming');
+  r.choisi = !q('#hintUpcomingLibrary').hidden;
+  poser('GlobalTopFeed', 'Trending');
+  r.revenu = !q('#hintUpcomingLibrary').hidden;
+  champs.forEach((id, i) => poser(id, avant[i]));
+  q('#mediaCarouselConfigForm').dispatchEvent(new Event('submit', { cancelable: true }));
+  await new Promise(res => setTimeout(res, 200));
+  return r;
+});
+
 // INTERRUPTEUR — retire de la page le 2026-10-25 : un serveur qui l'avait coupe doit le voir,
 // sinon ses rangees resteraient masquees sans aucun moyen de les rallumer.
 const interrupteur = await page.evaluate(async () => {
@@ -1201,6 +1227,9 @@ check('RECALCUL: le suivi continue au-dela de 10 secondes tant que le serveur ca
 check('RECALCUL: il s arrete quand le serveur a fini', apresFin === 0, apresFin);
 check('RECALCUL: quitter la page arrete le suivi', avantSortie === 1 && apresSortie === 0, [avantSortie, apresSortie]);
 check('aucune erreur js', errors.length === 0, errors);
+
+check('PROCHAINES SORTIES: choisir la liste montre l avertissement, les tendances le cachent',
+  sorties.choisi === true && sorties.revenu === false, sorties);
 
 check('LOT E 9: un recalcul deja en cours a l ouverture est suivi jusqu a son bilan',
   !/en cours/.test(bilanLotE.valeur), bilanLotE);
