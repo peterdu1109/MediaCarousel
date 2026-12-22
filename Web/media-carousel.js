@@ -819,7 +819,7 @@
             '.mc-row.mc-on-light .mc-prefs-open{color:#111;border-color:rgba(0,0,0,.6);}',
             '.mc-row .mc-prefs-open:hover,.mc-row .mc-prefs-open:focus{opacity:1;}',
             '.mc-row.mc-prefs-only .sectionTitle{opacity:.6;font-size:1em;}',
-            '.mc-prefs-open:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
+            '.mc-prefs-open:focus{outline:2px solid var(--mc-accent-text);outline-offset:2px;}',
             /* Panneau refermé au doigt ou à la souris : le bouton reprend le focus, sans cadre. */
             '.mc-prefs-open:focus:not(:focus-visible){outline:none;}',
             /* Pas de `gap` (Tizen) : des marges. */
@@ -911,7 +911,10 @@
             '.mc-prefs-foot button{min-width:0;margin-left:8px;padding:12px;}',
             '.mc-prefs-head{padding:14px 16px;}',
             '.mc-prefs h2{font-size:1.4rem;}}',
-            '.mc-prefs button:focus,.mc-prefs input:focus{outline:2px solid var(--mc-accent);outline-offset:2px;}',
+            '.mc-prefs button:focus,.mc-prefs input:focus{outline:2px solid var(--mc-accent-text);outline-offset:2px;}',
+            /* Après un clic ou un appui, pas de cadre qui reste. Deux règles : un moteur sans
+               :focus-visible écarte la règle entière et garde le cadre. */
+            '.mc-prefs button:focus:not(:focus-visible),.mc-prefs input:focus:not(:focus-visible){outline:none;}',
             /* À la télécommande, le réglage sélectionné doit se voir de loin : cadre blanc épais
                (règle plus bas) et carte du réglage éclairée. Mesuré sur une TV Samsung : le trait
                bleu d'un pixel du navigateur ne se voyait pas, et le cadre violet d'« Enregistrer »
@@ -968,7 +971,7 @@
             /* Repli clavier : jellyfin-web ne stylise le focus que sur les cartes
                marquées `show-focus`, posées uniquement en mode téléviseur. */
             '.mc-row .card:focus{outline:none;}',
-            '.mc-row .card:not(.show-focus):focus .cardScalable{outline:3px solid var(--mc-accent);outline-offset:3px;}',
+            '.mc-row .card:not(.show-focus):focus .cardScalable{outline:3px solid var(--mc-accent-text);outline-offset:3px;}',
             '.mc-row .card:not(.show-focus):focus:not(:focus-visible) .cardScalable{outline:none;}',
 
             /* Fond clair, détecté en JS sur la couleur réelle de la page : les blancs

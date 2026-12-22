@@ -4002,6 +4002,51 @@ const natifCompteAppels = await appelsPrefs();
 noteLotF('LOT F 10: changement de compte : disposition relue',
   natifCompte >= 1500 && natifCompteAppels === 4, { natifCompte, natifCompteAppels });
 await natives.close();
+// 11 : apres un clic ou un appui, pas de cadre reste dans « Mes rangees » ; les cadres clavier tiennent 3:1.
+const contraste = `(c) => { const rgb = c.match(/[\\d.]+/g).slice(0, 3).map(Number);
+  const lum = (v) => { const [r, g, b] = v.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  return (Math.max(lum(rgb), lum([21, 26, 36])) + 0.05) / (Math.min(lum(rgb), lum([21, 26, 36])) + 0.05); }`;
+const cadreActif = (vue, cible) => vue.evaluate(({ cible, fn }) => {
+  const el = cible ? document.querySelector(cible) : document.activeElement;
+  const s = getComputedStyle(el);
+  return { style: s.outlineStyle, couleur: s.outlineColor, largeur: s.outlineWidth, contraste: eval(fn)(s.outlineColor) };
+}, { cible, fn: contraste });
+const sombre = await pageStub({ __allowPrefs: true, __accent: '#1e1b4b' }, { pret: '.mc-prefs-open' });
+await sombre.waitForTimeout(600);
+await sombre.click('.mc-prefs-open');
+await sombre.waitForSelector('.mc-prefs');
+const cadresClic = [];
+for (const cible of ['.mc-prefs-swatch', '.mc-prefs-down', '.mc-prefs-toggle', '#mc-prefs-scale']) {
+  await sombre.click(cible);
+  cadresClic.push((await cadreActif(sombre)).style);
+}
+noteLotF('LOT F 11: apres un clic dans « Mes rangees », aucun cadre ne reste', cadresClic.join() === 'none,none,none,none', cadresClic);
+await sombre.keyboard.press('Tab');
+await sombre.focus('.mc-prefs-close');
+const cadrePanneau = await cadreActif(sombre);
+noteLotF('LOT F 11: au clavier, cadre du panneau sur accent sombre a 3:1', cadrePanneau.style === 'solid' && cadrePanneau.contraste >= 3, cadrePanneau);
+await sombre.click('.mc-prefs-close');
+await sombre.keyboard.press('Tab');
+await sombre.focus('.mc-prefs-open');
+const cadreEntete = await cadreActif(sombre);
+noteLotF('LOT F 11: au clavier, cadre de « Personnaliser » sur accent sombre a 3:1', cadreEntete.style === 'solid' && cadreEntete.contraste >= 3, cadreEntete);
+await sombre.evaluate(() => { const c = document.querySelector('.mc-row .card:not(.show-focus)'); c.tabIndex = 0; c.focus(); });
+const cadreCarte = await cadreActif(sombre, '.mc-row .card:focus .cardScalable');
+noteLotF('LOT F 11: au clavier, cadre d une carte sur accent sombre a 3:1', cadreCarte.style === 'solid' && cadreCarte.contraste >= 3, cadreCarte);
+await sombre.close();
+
+// 11, en mode television.
+const tvPanneau = await pageStub({ __allowPrefs: true, __accent: '#1e1b4b', __returningEmpty: true }, { tv: true, pret: '.mc-prefs-tile' });
+await tvPanneau.waitForTimeout(800);
+await tvPanneau.click('.mc-prefs-tile');
+await tvPanneau.waitForSelector('.mc-prefs');
+await tvPanneau.waitForTimeout(700);
+await tvPanneau.click('.mc-prefs-down');
+const cadreTv = await cadreActif(tvPanneau);
+noteLotF('LOT F 11: TV, le cadre blanc de 3 px garde la priorite, meme apres un clic',
+  cadreTv.style === 'solid' && cadreTv.largeur === '3px' && cadreTv.couleur === 'rgb(255, 255, 255)', cadreTv);
+await tvPanneau.close();
 
 await browser.close();
 
