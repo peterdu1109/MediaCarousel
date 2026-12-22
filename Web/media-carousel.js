@@ -4384,12 +4384,50 @@
      * `.section0`, `.section1`… sont purement positionnels : jellyfin-web n'écrit aucun
      * type dans le DOM. Le type vit dans les préférences d'affichage du compte
      * (`homesection{i}`), qui sont propres à chaque utilisateur — d'où cette requête.
+     *
+     * La disposition est mémorisée comme les listes : sans cela, chaque retour sur l'accueil
+     * attendait la requête. Au-delà de CACHE_TTL elle sert encore et se renouvelle derrière.
+     * Un échec n'est pas mémorisé.
      */
     function loadNativeLayout() {
         if (typeof window.ApiClient.getDisplayPreferences !== 'function') {
             return Promise.resolve({});
         }
 
+        var key = nativeLayoutKey();
+        var entry = cache[key];
+        var now = Date.now();
+
+        if (entry && now - entry.time < STALE_MAX) {
+            if (now - entry.time >= CACHE_TTL && !entry.refreshing) {
+                entry.refreshing = true;
+                fetchNativeLayout().then(function (map) {
+                    // Oubliée pendant la requête (réglages d'accueil, compte) : rien à garder.
+                    if (cache[key] === entry) {
+                        cache[key] = { time: Date.now(), value: map };
+                    }
+                }, function () {
+                    entry.refreshing = false;
+                });
+            }
+
+            return Promise.resolve(entry.value);
+        }
+
+        return fetchNativeLayout().then(function (map) {
+            cache[key] = { time: now, value: map };
+            return map;
+        }, function () {
+            // Sans préférences lisibles, les natives restent où Jellyfin les a mises.
+            return {};
+        });
+    }
+
+    function nativeLayoutKey() {
+        return (window.ApiClient.getCurrentUserId() || '') + '|displayPreferences';
+    }
+
+    function fetchNativeLayout() {
         return window.ApiClient
             .getDisplayPreferences('usersettings', window.ApiClient.getCurrentUserId(), 'emby')
             .then(function (prefs) {
@@ -4415,9 +4453,6 @@
                 }
 
                 return map;
-            }, function () {
-                // Sans préférences lisibles, les natives restent où Jellyfin les a mises.
-                return {};
             });
     }
 
@@ -5362,9 +5397,21 @@
         return false;
     }
 
+    var onHomeSettings = false;
+
     /** Un nouvel affichage a droit à son essai, quel qu'ait été le sort du précédent. */
     function onNavigation() {
         emptyUntil = 0;
+
+        // Les réglages d'accueil de Jellyfin changent la disposition des sections : la mémoire
+        // est oubliée à l'entrée et à la sortie de cet écran.
+        var settings = window.location.hash.indexOf('mypreferenceshome') !== -1;
+
+        if ((settings || onHomeSettings) && window.ApiClient) {
+            delete cache[nativeLayoutKey()];
+        }
+
+        onHomeSettings = settings;
         schedule();
     }
 

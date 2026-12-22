@@ -3966,6 +3966,42 @@ await affiches.close();
 noteLotF('LOT F 9: une carte focalisee charge les affiches des 5 suivantes, pas toute la bande',
   affichesAvant.slice(3, 6) === '000' && affichesApres.slice(0, 6) === '111111' && /0$/.test(affichesApres),
   { affichesAvant, affichesApres });
+// 10 : sections natives gerees : les preferences d'affichage ne font plus attendre chaque retour.
+const natives = await pageStub({ __manageNatives: true });
+await natives.waitForTimeout(900);
+await natives.evaluate(() => {
+  const lire = window.ApiClient.getDisplayPreferences;
+  window.ApiClient.getDisplayPreferences = (...a) => new Promise(r => setTimeout(r, 1800)).then(() => lire(...a));
+});
+const appelsPrefs = () => natives.evaluate(() => window.__prefsCalls);
+const natifRetour = await delaiRetour(natives);
+const natifRetourAppels = await appelsPrefs();
+noteLotF('LOT F 10: retour sur l accueil : disposition en memoire, sans attendre ni redemander',
+  natifRetour < 1200 && natifRetourAppels === 1, { natifRetour, natifRetourAppels });
+await natives.evaluate(() => { const vrai = Date.now; window.__vraiNow = vrai; Date.now = () => vrai.call(Date) + 6 * 60 * 1000; });
+const natifPerime = await delaiRetour(natives);
+await natives.waitForTimeout(2000);
+const natifPerimeAppels = await appelsPrefs();
+noteLotF('LOT F 10: apres 5 minutes : affichage immediat, renouvellement derriere',
+  natifPerime < 1200 && natifPerimeAppels === 2, { natifPerime, natifPerimeAppels });
+await natives.evaluate(() => {
+  Date.now = window.__vraiNow;
+  window.location.hash = '#/mypreferenceshome.html';
+  document.dispatchEvent(new Event('viewshow'));
+});
+await natives.waitForTimeout(400);
+await natives.evaluate(() => { window.location.hash = '#/home.html'; });
+await natives.waitForTimeout(400);
+const natifReglages = await delaiRetour(natives);
+const natifReglagesAppels = await appelsPrefs();
+noteLotF('LOT F 10: passage par les reglages d accueil de Jellyfin : disposition relue',
+  natifReglages >= 1500 && natifReglagesAppels === 3, { natifReglages, natifReglagesAppels });
+await natives.evaluate(() => { window.ApiClient.getCurrentUserId = () => 'user-2'; });
+const natifCompte = await delaiRetour(natives);
+const natifCompteAppels = await appelsPrefs();
+noteLotF('LOT F 10: changement de compte : disposition relue',
+  natifCompte >= 1500 && natifCompteAppels === 4, { natifCompte, natifCompteAppels });
+await natives.close();
 
 await browser.close();
 
