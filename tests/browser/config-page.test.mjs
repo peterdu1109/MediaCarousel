@@ -901,6 +901,40 @@ await page.waitForTimeout(300);
 const avantSortie = await page.evaluate(() => window.__minuteurs.size);
 await page.evaluate(() => document.querySelector('#mediaCarouselConfigPage').dispatchEvent(new Event('pagebeforehide')));
 const apresSortie = await page.evaluate(() => window.__minuteurs.size);
+// CALCUL DEJA EN COURS — un 409 sur « Recalculer maintenant » : le calcul demarre apres
+// l'ouverture de la page est suivi jusqu'au bout, et le message dit ce que deviennent les
+// reglages qui viennent d'etre enregistres.
+await page.evaluate(() => {
+  window.__majAvant = window.ApiClient.updatePluginConfiguration;
+  window.__ajaxAvant = window.ApiClient.ajax;
+  window.ApiClient.updatePluginConfiguration = (id, c) => { window.__config = c; return Promise.resolve({}); };
+  window.ApiClient.ajax = () => Promise.reject({ status: 409 });
+  window.__minuteurs.clear();
+});
+const occupe = async (retoucher) => {
+  await page.evaluate((r) => {
+    window.__lastRun = { StartedUtc: '2026-08-27T03:00:00Z', DurationSeconds: 1, Running: true, Failures: [] };
+    if (r) {
+      const e = document.querySelector('#LocalTopSize');
+      e.value = '13';
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    document.querySelector('#refreshNowButton').click();
+  }, retoucher);
+  await page.waitForTimeout(150);
+  return page.evaluate(() => ({ message: document.querySelector('#mcFeedback').textContent, suivi: window.__minuteurs.size }));
+};
+await occupe(false);
+const occupeSansChangement = await occupe(false);
+const occupeAvecChangement = await occupe(true);
+await page.evaluate(() => { window.__lastRun = { StartedUtc: '2026-08-27T03:00:00Z', DurationSeconds: 1, Running: false, Failures: [] }; });
+for (let i = 0; i < 3; i++) { await pas(); await page.waitForTimeout(30); }
+const occupeFin = await page.evaluate(() => {
+  window.ApiClient.updatePluginConfiguration = window.__majAvant;
+  window.ApiClient.ajax = window.__ajaxAvant;
+  return window.__minuteurs.size;
+});
+
 // LOT E (2026-12-13) : ordre des sections natives, causes d'echec, suivi d'un recalcul deja en cours.
 const lotE = await browser.newPage({ viewport: { width: 1100, height: 900 }, locale: 'fr-FR' });
 lotE.on('pageerror', e => errors.push('pageerror(lot E): ' + e.message));
@@ -1227,6 +1261,14 @@ check('RECALCUL: le suivi continue au-dela de 10 secondes tant que le serveur ca
 check('RECALCUL: il s arrete quand le serveur a fini', apresFin === 0, apresFin);
 check('RECALCUL: quitter la page arrete le suivi', avantSortie === 1 && apresSortie === 0, [avantSortie, apresSortie]);
 check('aucune erreur js', errors.length === 0, errors);
+
+check('CALCUL DEJA EN COURS: il est suivi jusqu au bout',
+  occupeSansChangement.suivi === 1 && occupeAvecChangement.suivi === 1 && occupeFin === 0,
+  [occupeSansChangement, occupeAvecChangement, occupeFin]);
+check('CALCUL DEJA EN COURS: le message distingue des reglages enregistres qui attendent',
+  /déjà en cours/.test(occupeSansChangement.message)
+    && occupeAvecChangement.message === 'Réglages enregistrés. Un calcul est en cours, ils seront appliqués juste après.',
+  [occupeSansChangement.message, occupeAvecChangement.message]);
 
 check('PROCHAINES SORTIES: choisir la liste montre l avertissement, les tendances le cachent',
   sorties.choisi === true && sorties.revenu === false, sorties);
