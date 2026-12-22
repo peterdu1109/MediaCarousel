@@ -5,6 +5,7 @@ using JellyfinCarouselPlugin.Configuration;
 using JellyfinCarouselPlugin.Models;
 using JellyfinCarouselPlugin.Providers;
 using JellyfinCarouselPlugin.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 
 // Vérifie l'insertion de la balise script dans index.html : idempotence, migration depuis
 // les anciennes versions, et retrait complet. Une erreur ici laisse les navigateurs des
@@ -1748,6 +1749,28 @@ bilanCodes.EndRun();
 Check("BILAN: l'echec garde son code et la cle de sa section",
     bilanCodes.Snapshot().Report.Failures is [{ Code: "key-refused", SectionKey: "globalTop" }]);
 
+// Top mondial TMDB : l'ordre reçu est celui des tendances, la popularité n'y change rien. Ici
+// elle croît avec la position, si bien qu'un tri dessus renverserait la liste.
+static string PageTmdb(string champTitre, int premierId, int nombre) => "{\"total_pages\":1,\"results\":["
+    + string.Join(",", Enumerable.Range(0, nombre).Select(i => $"{{\"id\":{premierId + i},\"{champTitre}\":\"T{premierId + i}\",\"popularity\":{i + 1}}}"))
+    + "]}";
+async Task<IReadOnlyList<TrendingTitle>> Tendances(TopListMediaKind types, int limite)
+{
+    var tmdb = new TmdbTrendingProvider(
+        new FauxHttp(url => url.Contains("/movie/", StringComparison.Ordinal) ? PageTmdb("title", 100, 20) : PageTmdb("name", 200, 3)),
+        NullLogger<TmdbTrendingProvider>.Instance);
+    return await tmdb.GetTrendingAsync(new TrendingRequest(types, limite, "fr", "cle"), CancellationToken.None);
+}
+
+var filmsSeuls = await Tendances(TopListMediaKind.Movies, 10);
+Check("TENDANCES: TMDB, un seul type : les 10 premiers recus, dans l'ordre",
+    string.Join(",", filmsSeuls.Select(t => t.TmdbId)) == string.Join(",", Enumerable.Range(100, 10))
+    && filmsSeuls.Select(t => t.Rank).SequenceEqual(Enumerable.Range(1, 10)));
+var lesDeux = await Tendances(TopListMediaKind.Both, 8);
+Check("TENDANCES: TMDB, films et series alternes selon le rang de chacun",
+    string.Join(",", lesDeux.Select(t => t.TmdbId)) == "100,200,101,201,102,202,103,104"
+    && lesDeux.Select(t => t.Rank).SequenceEqual(Enumerable.Range(1, 8)));
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 
@@ -1777,4 +1800,15 @@ public class ReglagesPieges
         get => throw new InvalidOperationException("panne en route");
         set { }
     }
+}
+
+/// <summary>Source externe simulee : repond a chaque adresse par le JSON donne.</summary>
+public sealed class FauxHttp(Func<string, string> reponse) : HttpMessageHandler, IHttpClientFactory
+{
+    /// <inheritdoc />
+    public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+    /// <inheritdoc />
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => Task.FromResult(new HttpResponseMessage { Content = new StringContent(reponse(request.RequestUri!.ToString())) });
 }

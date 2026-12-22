@@ -71,9 +71,11 @@ public sealed class TmdbTrendingProvider : ITrendingProvider
             results.AddRange(await FetchAsync("tv", request, cancellationToken).ConfigureAwait(false));
         }
 
-        // Les deux listes sont fusionnées sur la popularité TMDB, puis renumérotées.
+        // L'ordre reçu de TMDB est celui des tendances : le retrier par popularité en faisait un
+        // autre classement. Avec les deux types, on alterne selon le rang de chacun — film 1,
+        // série 1, film 2... (le tri de LINQ est stable, et les films ont été ajoutés d'abord).
         return results
-            .OrderByDescending(t => t.Popularity)
+            .OrderBy(t => t.Rank)
             .Take(request.Limit)
             .Select((t, index) => t with { Rank = index + 1 })
             .ToArray();

@@ -12,8 +12,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Ces deux classes n'ont aucune dependance Jellyfin : les fichiers sont compiles
-         directement, ce qui evite de referencer le plugin et ses paquets. -->
+    <!-- Pour les quelques classes qui parlent au serveur (source TMDB) : leurs interfaces sont simulees dans Program.cs. Meme version que le plugin. -->
+    <PackageReference Include="Jellyfin.Controller" Version="12.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Les fichiers sont compiles directement, ce qui evite de referencer le plugin. -->
     <Compile Include="../../Services/ScriptTag.cs" />
     <Compile Include="../../Services/IndexHtmlTransformer.cs" />
     <Compile Include="../../Services/IndexHtmlFile.cs" />
@@ -39,6 +43,11 @@
     <Compile Include="../../Models/TopListKind.cs" />
     <Compile Include="../../Models/TopListSnapshot.cs" />
     <Compile Include="../../Providers/TrendingTitle.cs" />
+    <Compile Include="../../Providers/TrendingRequest.cs" />
+    <Compile Include="../../Providers/TrendingFeed.cs" />
+    <Compile Include="../../Providers/ITrendingProvider.cs" />
+    <Compile Include="../../Providers/TmdbTrendingProvider.cs" />
+    <Compile Include="../../Configuration/PluginConfiguration.cs" />
     <Compile Include="../../Services/GlobalTopRematch.cs" />
     <Compile Include="../../Services/GlobalTopFallback.cs" />
     <Compile Include="../../Services/SettingsSignature.cs" />
