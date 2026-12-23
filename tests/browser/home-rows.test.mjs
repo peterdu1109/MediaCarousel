@@ -4078,6 +4078,19 @@ const pastilleF = await tvLisible.evaluate(() => {
 });
 noteLotF('LOT F 13: TV, la pastille selectionnee grossit (1,25) sans etre coupee',
   pastilleF.length > 1 && pastilleF.every(p => p.t === 'matrix(1.25, 0, 0, 1.25, 0, 0)' && p.entiere), pastilleF);
+// Freebox : 1920 px de large et racine a 27 px, ou 560 px de boite ne valaient que 20 rem.
+await tvLisible.setViewportSize({ width: 1920, height: 1080 });
+const unSeulTrait = await tvLisible.evaluate(() => {
+  document.documentElement.style.fontSize = '27px';
+  document.body.style.fontSize = '1rem';
+  return Array.from(document.querySelectorAll('.mc-prefs li label span')).map((s) => {
+    s.textContent = 'Jellyfin — Continuer de regarder';
+    return s.offsetHeight < parseFloat(getComputedStyle(s).fontSize) * 2;
+  });
+});
+noteLotF('LOT F 15: TV, « Mes rangees » est assez large pour un nom par ligne',
+  unSeulTrait.length > 1 && unSeulTrait.every(Boolean), unSeulTrait.slice(0, 3));
+await tvLisible.evaluate(() => { document.documentElement.style.fontSize = ''; document.body.style.fontSize = ''; });
 // Constat Freebox (2026-12-23) : « Jellyfin — Mes médias (… », deux lignes du panneau devenaient indiscernables.
 await tvLisible.setViewportSize({ width: 960, height: 540 });
 const nomsTv = await tvLisible.evaluate(() => Array.from(document.querySelectorAll('.mc-prefs li label span')).map((s) => {

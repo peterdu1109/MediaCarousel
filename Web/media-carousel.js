@@ -843,6 +843,8 @@
             'width:100%;max-width:560px;max-height:88vh;overflow:hidden;',
             'background:linear-gradient(145deg,#1e293b 0%,#0f172a 100%);border:1px solid rgba(148,163,184,.1);',
             'box-shadow:0 25px 80px rgba(0,0,0,.8),0 0 0 1px rgba(148,163,184,.05);}',
+            /* Télé : en rem, 560px n'en valaient que 20 sur la Freebox et les noms ne tenaient pas sur une ligne. */
+            '.layout-tv .mc-prefs{max-width:34rem;}',
             '.mc-prefs:focus{outline:none;}',
             '.mc-prefs-head{flex:0 0 auto;box-sizing:border-box;padding:20px 24px;padding:20px min(24px,5vw);',
             'background:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.8)),var(--mc-accent);}',
