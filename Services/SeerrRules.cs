@@ -742,7 +742,9 @@ public static class SeerrRules
                 : requestStatus == RequestApproved ? Processing
                 : null;
 
+            // Une demande 4K vise l'autre version : elle ne dit rien de la saison normale.
             if (asMedia is null
+                || BoolProperty(request, "is4k")
                 || !request.TryGetProperty("seasons", out var requested)
                 || requested.ValueKind != JsonValueKind.Array)
             {

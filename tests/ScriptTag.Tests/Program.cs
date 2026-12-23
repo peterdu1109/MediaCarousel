@@ -1813,6 +1813,20 @@ var jamaisVu = new LibraryRowBuilder(bibliotheque, comptes, NullLogger<LibraryRo
 Check("JAMAIS VU: un film avec une position de reprise est ecarte, comme un film lu",
     string.Join(",", jamaisVu.Entries.Select(e => e.Name)) == "neuf");
 
+// C4 (2026-12-23) : une demande 4K ne dit rien de la saison normale.
+const string serie4k = """
+    {"id":1399,"seasons":[{"seasonNumber":1,"episodeCount":10},{"seasonNumber":2,"episodeCount":10}],
+     "mediaInfo":{"status":1,"seasons":[],"requests":[
+       {"status":2,"is4k":true,"seasons":[{"seasonNumber":1}]},
+       {"status":2,"is4k":false,"seasons":[{"seasonNumber":2}]}]}}
+    """;
+var saisons4k = SeerrRules.ReadSeasons(serie4k, includeSpecials: false);
+Check("C4: une saison demandee en 4K seulement reste demandable",
+    saisons4k.First(s => s.Number == 1) is { State: "not-requested", Requestable: true });
+Check("C4: une saison demandee en normal reste « Demande »", saisons4k.First(s => s.Number == 2).State == "requested");
+Check("C4: une serie demandee en 4K seulement garde son bouton de demande",
+    SerieASaisons("""{"status":1,"requests":[{"status":2,"is4k":true,"seasons":[{"seasonNumber":1},{"seasonNumber":2}]}]}""") != "requested");
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 
