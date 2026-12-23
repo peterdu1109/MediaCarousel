@@ -1780,6 +1780,12 @@ await reglagesFrais.evaluate(() => {
   document.querySelector('.homeSectionsContainer').appendChild(document.createElement('div'));
 });
 await reglagesFrais.clock.runFor(3000);
+// Le premier retour sert les reglages en memoire et les renouvelle derriere : le suivant les montre.
+await reglagesFrais.evaluate(() => {
+  document.querySelectorAll('.mc-row').forEach(r => r.remove());
+  document.querySelector('.homeSectionsContainer').appendChild(document.createElement('div'));
+});
+await reglagesFrais.clock.runFor(3000);
 const titreApresDelai = await reglagesFrais.evaluate(() =>
   Array.from(document.querySelectorAll('.mc-row [id^=mc-row-title]')).map(e => e.textContent).join('|'));
 await reglagesFrais.close();
@@ -4182,6 +4188,49 @@ for (const tv of [false, true]) {
   await attendre(p, 900);
   const total = await p.evaluate(() => window.__entrees);
   noter('C3: le fondu des rangees joue au premier affichage et pas au reaffichage', premier === 10 && total === premier, { premier, total });
+  await p.close();
+}
+
+// P2 — au retour apres cinq minutes, les reglages en memoire servent aussitot et se renouvellent derriere.
+{
+  const p = await accueilPret({ preparer: () => {
+    const vrai = Date.now.bind(Date);
+    window.__decalage = 0;
+    Date.now = () => vrai() + window.__decalage;
+    window.__compte = 'user-1';
+    window.__titre = 'Titre A';
+    window.__retard = 0;
+    window.ApiClient.getCurrentUserId = () => window.__compte;
+    const origine = window.ApiClient.getJSON;
+    window.ApiClient.getJSON = (url) => {
+      if (!url.includes('ClientOptions')) return origine(url);
+      const titre = window.__titre, retard = window.__retard;
+      return origine(url).then(o => new Promise(ok => setTimeout(() => ok(Object.assign({}, o, { LocalRowTitle: titre })), retard)));
+    };
+  } });
+  const revenir = async (etat, ms) => {
+    await p.evaluate((e) => {
+      Object.assign(window, e);
+      document.querySelectorAll('.mc-row').forEach(r => r.remove());
+      document.dispatchEvent(new CustomEvent('viewshow'));
+    }, etat);
+    await attendre(p, ms);
+    return p.evaluate(() => Array.from(document.querySelectorAll('.mc-row [id^=mc-row-title]')).map(e => e.textContent).find(t => t.startsWith('Titre ')) || null);
+  };
+  const minute = 60 * 1000;
+  const aussitot = await revenir({ __decalage: 6 * minute, __retard: 3000, __titre: 'Titre B' }, 900);
+  noter('P2: apres 5 minutes, l accueil s affiche avec les reglages en memoire sans attendre le serveur', aussitot === 'Titre A', aussitot);
+  await attendre(p, 3000);
+  const renouvele = await revenir({}, 900);
+  noter('P2: les reglages sont renouveles derriere', renouvele === 'Titre B', renouvele);
+  const tropVieux = await revenir({ __decalage: 40 * minute, __retard: 600, __titre: 'Titre C' }, 1500);
+  noter('P2: au-dela de 30 minutes, les reglages sont relus avant l affichage', tropVieux === 'Titre C', tropVieux);
+  await revenir({ __decalage: 46 * minute, __retard: 2000, __titre: 'Titre du compte 1' }, 500);
+  const autre = await revenir({ __compte: 'user-2', __retard: 0, __titre: 'Titre du compte 2' }, 900);
+  await attendre(p, 2000);
+  const tardif = await revenir({}, 900);
+  noter('P2: un changement de compte vide la memoire, la reponse tardive du compte precedent est ecartee',
+    autre === 'Titre du compte 2' && tardif === 'Titre du compte 2', { autre, tardif });
   await p.close();
 }
 

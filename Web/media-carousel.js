@@ -3876,9 +3876,33 @@
     // Chargement des données
     // ------------------------------------------------------------------
 
+    /* Les réglages en cours de renouvellement, pour ne pas les redemander deux fois. */
+    var optionsRefreshing = null;
+
     function loadOptions() {
-        if (options && Date.now() - optionsTime < CACHE_TTL) {
-            return Promise.resolve(options);
+        var current = options;
+        var age = Date.now() - optionsTime;
+
+        if (current && age < CACHE_TTL) {
+            return Promise.resolve(current);
+        }
+
+        // Comme loadCached : périmés depuis peu, ils servent aussitôt et se renouvellent derrière.
+        if (current && age < STALE_MAX) {
+            if (optionsRefreshing !== current) {
+                optionsRefreshing = current;
+                getJson('MediaCarousel/ClientOptions').then(function (result) {
+                    // Oubliés entre-temps (compte, préférences) : la réponse ne vaut plus.
+                    if (options === current) {
+                        options = result || {};
+                        optionsTime = Date.now();
+                    }
+                }, function () {
+                    optionsRefreshing = null;
+                });
+            }
+
+            return Promise.resolve(current);
         }
 
         return getJson('MediaCarousel/ClientOptions').then(function (result) {
