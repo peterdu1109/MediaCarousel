@@ -569,6 +569,8 @@
             /* Titre présent chez la source externe mais absent du serveur : la carte
                n'est pas cliquable, l'affiche est atténuée, la seconde ligne le dit. */
             '.mc-row .mc-unavailable .cardImageContainer{opacity:.55;}',
+            /* Jellyfin et ElegantFin coupent cette ligne : sur téléphone elle passe à la ligne. */
+            '.mc-row .mc-unavailable .cardText-secondary{white-space:normal;}',
 
             /* Sur ordinateur, ElegantFin masque la seconde ligne de toute carte survolable
                (`.layout-desktop .card-hoverable .cardText-secondary`, opacité 0) jusqu'au
@@ -654,7 +656,7 @@
             'background:linear-gradient(145deg,#1e293b 0%,#0f172a 100%);border:1px solid rgba(148,163,184,.1);',
             'box-shadow:0 25px 80px rgba(0,0,0,.8),0 0 0 1px rgba(148,163,184,.05);}',
             '.mc-seerr-dialog:focus{outline:none;}',
-            '.mc-seerr-head{position:relative;flex:0 0 auto;box-sizing:border-box;height:8em;',
+            '.mc-seerr-head{position:relative;flex:0 0 auto;box-sizing:border-box;min-height:8em;',
             'padding:24px;padding:min(24px,5vw);',
             'overflow:hidden;border-radius:16px 16px 0 0;background-color:var(--mc-accent);',
             'background-size:cover;background-position:center;}',
@@ -662,8 +664,10 @@
             'background:rgba(0,0,0,.8);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}',
             '.mc-seerr-title{position:relative;margin:0 0 6px;font-size:1.8rem;font-weight:700;line-height:1.2;',
             'color:var(--mc-accent-text);}',
+            /* Un titre long passe sur deux lignes, l'en-tête grandit au besoin. */
             '.mc-seerr-subtitle{position:relative;margin:0;font-size:1.4rem;font-weight:500;',
-            'color:rgba(255,255,255,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+            'color:rgba(255,255,255,.9);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;',
+            '-webkit-box-orient:vertical;}',
             /* Sur un écran étroit, marges et colonnes se resserrent : `min()` plutôt qu'un point
                de rupture, la valeur de Jellyfin Enhanced d'abord pour les moteurs qui l'ignorent. */
             '.mc-seerr-body{flex:1 1 auto;overflow-y:auto;padding:24px;padding:min(24px,5vw);}',
@@ -776,7 +780,7 @@
             '.mc-seerr-season-state{grid-column:3;grid-row:1 / 3;min-width:0;}',
             '.mc-seerr-season.mc-seerr-all-row{grid-template-columns:40px 1fr;}',
             '.mc-seerr-all-row .mc-seerr-all-label{grid-column:2;}}',
-            '.mc-toast{position:fixed;left:50%;bottom:2em;z-index:10001;max-width:90vw;box-sizing:border-box;',
+            '.mc-toast{position:fixed;left:50%;bottom:2em;z-index:10001;width:max-content;max-width:90vw;box-sizing:border-box;',
             'padding:.7em 1.1em;border-radius:8px;background:#1c1c1f;color:#fff;',
             'box-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;',
             'transform:translate3d(-50%,1em,0);transition:opacity .2s,transform .2s;}',
@@ -907,7 +911,7 @@
             '.mc-prefs-empty{display:block;font-size:.8em;font-weight:400;color:#94a3b8;}',
             '.mc-prefs-foot .mc-prefs-save{background:var(--mc-accent);color:var(--mc-on-accent);',
             'border-color:transparent;box-shadow:0 4px 12px rgba(0,0,0,.3);}',
-            '.mc-prefs-foot .mc-prefs-save:hover{box-shadow:inset 0 0 0 999px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.3);}',
+            '.mc-prefs-foot .mc-prefs-save:hover{background:var(--mc-accent);box-shadow:inset 0 0 0 999px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.3);}',
             /* Téléphone : les boutons du pied ne s'imposent plus 100 px chacun, l'en-tête se resserre. */
             '@media (max-width:480px){',
             '.mc-prefs-foot{padding:10px 12px;}',
@@ -924,9 +928,6 @@
                se fondait dans son fond violet. */
             '.layout-tv .mc-prefs li:focus-within,.layout-tv .mc-prefs .mc-prefs-field:focus-within{',
             'background:rgba(255,255,255,.12);}',
-            /* TV : la télécommande ne fait pas défiler la fenêtre. Un titre long passe sur deux
-               lignes (l'en-tête grandit au besoin). */
-            '.layout-tv .mc-seerr-head{height:auto;min-height:8em;}',
             /* TV : html.layout-tv met 1rem à 20 px, le minimum de Jellyfin pour une télévision
                (fonts.scss). Les petits textes de la fenêtre de demande montent à 1rem, et une saison
                verrouillée reste lisible (le contraste à .6 tombait vers 3:1). */
@@ -941,8 +942,6 @@
             // Le panneau qui défile jusqu'à elle lui garde la place de grossir : sinon son bas était rogné.
             '.layout-tv .mc-prefs-body{scroll-padding:16px 0;}',
             '.layout-tv .mc-seerr-season.mc-seerr-season-locked:focus{outline:3px solid #fff;outline-offset:2px;}',
-            '.layout-tv .mc-seerr-subtitle{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;',
-            '-webkit-box-orient:vertical;}',
             /* Liste à nous à la télécommande : la liste d'Android est blanche et ne se colore pas. */
             '.layout-tv .mc-seerr-field select{display:none;}',
             '.mc-seerr-choice{position:relative;box-sizing:border-box;width:100%;padding:12px 40px 12px 16px;',

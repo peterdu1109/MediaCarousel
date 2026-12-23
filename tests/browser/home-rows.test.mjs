@@ -4234,6 +4234,74 @@ for (const tv of [false, true]) {
   await p.close();
 }
 
+// D1 — au survol, « Enregistrer » devenait gris.
+{
+  const p = await accueilPret({ reglages: { __allowPrefs: true } });
+  await p.evaluate(() => document.querySelector('.mc-prefs-open').click());
+  await p.waitForSelector('.mc-prefs-save');
+  const fond = (s) => p.evaluate((x) => getComputedStyle(document.querySelector(x)).backgroundColor, s);
+  const repos = await fond('.mc-prefs-save');
+  await p.hover('.mc-prefs-save');
+  await attendre(p, 300);
+  const survol = await fond('.mc-prefs-save');
+  noter('D1: au survol, « Enregistrer » garde la couleur d accent', repos === survol && survol === 'rgb(119, 91, 244)', { repos, survol });
+  await p.close();
+}
+
+// D2 — sur telephone, « Absent de la bibliotheque » etait coupe (theme en nowrap, comme ElegantFin).
+const themeSansRetour = '.cardText,.cardText-first,.cardText-secondary{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block;max-width:100%;}';
+for (const [nom, largeur, tv] of [['telephone', 360, false], ['TV', 1280, true]]) {
+  const p = await accueilPret({ largeur, tv });
+  await p.addStyleTag({ content: themeSansRetour });
+  await attendre(p, 400);
+  const m = await p.evaluate(() => {
+    const ligne = document.querySelector('.mc-row .mc-unavailable .cardText-secondary');
+    const rangee = ligne.closest('.mc-row');
+    const hauts = Array.from(rangee.querySelectorAll('.card:not(.mc-probe) .cardScalable')).map(e => Math.round(e.getBoundingClientRect().top));
+    return { texte: ligne.textContent, coupeLargeur: ligne.scrollWidth > ligne.clientWidth + 1,
+      coupeHauteur: ligne.scrollHeight > ligne.clientHeight + 1, hauts: Array.from(new Set(hauts)) };
+  });
+  noter('D2: ' + nom + ', « Absent de la bibliotheque » se lit en entier, affiches alignees',
+    /Absent de la biblioth/.test(m.texte) && !m.coupeLargeur && !m.coupeHauteur && m.hauts.length === 1, m);
+  await p.close();
+}
+
+// D3 — sur telephone, le message temporaire tenait dans la moitie droite de l'ecran.
+{
+  const p = await accueilPret({ reglages: { __allowPrefs: true }, largeur: 360 });
+  await p.evaluate(() => { window.ApiClient.ajax = () => Promise.reject(new Error('panne')); document.querySelector('.mc-prefs-open').click(); });
+  await p.waitForSelector('.mc-prefs-save');
+  await p.evaluate(() => document.querySelector('.mc-prefs-save').click());
+  await p.waitForSelector('.mc-toast.mc-toast-visible');
+  await attendre(p, 500);
+  const largeur = await p.evaluate(() => {
+    const t = document.querySelector('.mc-toast');
+    t.textContent = 'Un message assez long pour depasser la moitie de l ecran d un telephone tenu droit.';
+    return t.getBoundingClientRect().width;
+  });
+  noter('D3: telephone, le message temporaire prend jusqu a 90 % de l ecran', largeur > 360 * 0.85 && largeur <= 360 * 0.9 + 1, largeur);
+  await p.close();
+}
+
+// D4 — sur telephone, le long titre de la fenetre de demande etait coupe sur une ligne.
+{
+  const p = await pageSeerr();
+  await p.setViewportSize({ width: 360, height: 800 });
+  await p.waitForFunction(etatSeerr('66732', 'request'));
+  await p.evaluate(() => document.querySelector('.mc-seerr[data-tmdb="66732"]').click());
+  await p.waitForSelector('.mc-seerr-dialog .mc-seerr-pick');
+  const m = await p.evaluate((titre) => {
+    const sous = document.querySelector('.mc-seerr-subtitle'), tete = document.querySelector('.mc-seerr-head');
+    sous.textContent = titre;
+    const ligne = parseFloat(getComputedStyle(sous).lineHeight) || parseFloat(getComputedStyle(sous).fontSize) * 1.2;
+    const b = sous.getBoundingClientRect();
+    return { coupeLargeur: sous.scrollWidth > sous.clientWidth + 1, lignes: Math.round(b.height / ligne),
+      dansLeTete: b.bottom <= tete.getBoundingClientRect().bottom + 1 };
+  }, longTitre);
+  noter('D4: telephone, le titre long de la fenetre de demande tient sur deux lignes', !m.coupeLargeur && m.lignes === 2 && m.dansLeTete, m);
+  await p.close();
+}
+
 await browser.close();
 
 let failed = 0;
