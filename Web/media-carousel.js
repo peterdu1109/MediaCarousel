@@ -860,7 +860,8 @@
             '.mc-prefs .mc-prefs-field{margin-bottom:8px;padding:12px 16px;}',
             '.mc-prefs li label,.mc-prefs .mc-prefs-switch{flex:1 1 auto;display:flex;align-items:center;cursor:pointer;',
             'min-width:0;}',
-            '.mc-prefs li label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;}',
+            /* Le nom passe à la ligne au lieu d'être coupé : « Jellyfin — Mes médias (… » ne se distinguait plus. */
+            '.mc-prefs li label span{min-width:0;overflow-wrap:break-word;font-weight:600;}',
             '.mc-prefs .mc-prefs-switch span{font-weight:600;}',
             '.mc-prefs-field-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;',
             'font-weight:600;}',
@@ -904,9 +905,8 @@
             '.mc-prefs-foot .mc-prefs-save{background:var(--mc-accent);color:var(--mc-on-accent);',
             'border-color:transparent;box-shadow:0 4px 12px rgba(0,0,0,.3);}',
             '.mc-prefs-foot .mc-prefs-save:hover{box-shadow:inset 0 0 0 999px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.3);}',
-            /* Téléphone : les noms des rangées passent sur plusieurs lignes au lieu d'être tronqués,
-               les boutons du pied ne s'imposent plus 100 px chacun, l'en-tête se resserre. */
-            '@media (max-width:480px){.mc-prefs li label span{white-space:normal;}',
+            /* Téléphone : les boutons du pied ne s'imposent plus 100 px chacun, l'en-tête se resserre. */
+            '@media (max-width:480px){',
             '.mc-prefs-foot{padding:10px 12px;}',
             '.mc-prefs-foot button{min-width:0;margin-left:8px;padding:12px;}',
             '.mc-prefs-head{padding:14px 16px;}',

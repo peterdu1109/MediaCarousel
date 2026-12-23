@@ -4078,6 +4078,14 @@ const pastilleF = await tvLisible.evaluate(() => {
 });
 noteLotF('LOT F 13: TV, la pastille selectionnee grossit (1,25) sans etre coupee',
   pastilleF.length > 1 && pastilleF.every(p => p.t === 'matrix(1.25, 0, 0, 1.25, 0, 0)' && p.entiere), pastilleF);
+// Constat Freebox (2026-12-23) : « Jellyfin — Mes médias (… », deux lignes du panneau devenaient indiscernables.
+await tvLisible.setViewportSize({ width: 960, height: 540 });
+const nomsTv = await tvLisible.evaluate(() => Array.from(document.querySelectorAll('.mc-prefs li label span')).map((s) => {
+  s.textContent = 'Jellyfin — Mes médias (petites vignettes) et un nom de bibliothèque long';
+  return { coupe: s.scrollWidth > s.clientWidth + 1, deborde: s.getBoundingClientRect().right > s.closest('li').querySelector('.mc-prefs-move').getBoundingClientRect().left + 1 };
+}));
+noteLotF('LOT F 14: TV, un nom de rangee long s affiche en entier dans « Mes rangees »',
+  nomsTv.length > 1 && nomsTv.every(n => !n.coupe && !n.deborde), nomsTv.slice(0, 3));
 await tvLisible.close();
 
 await browser.close();
