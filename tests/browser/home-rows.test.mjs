@@ -4101,6 +4101,71 @@ noteLotF('LOT F 14: TV, un nom de rangee long s affiche en entier dans « Mes ra
   nomsTv.length > 1 && nomsTv.every(n => !n.coupe && !n.deborde), nomsTv.slice(0, 3));
 await tvLisible.close();
 
+// CORRECTIFS du 2026-12-23. Chaque scenario a ete vu echouer avant son correctif.
+const correctifs = [];
+const noter = (...mesure) => correctifs.push(mesure);
+const attendre = (p, ms) => p.waitForTimeout(ms);
+const accueilPret = async ({ reglages = {}, tv = false, largeur = 1280, preparer } = {}) => {
+  const p = await browser.newPage({ viewport: { width: largeur, height: 900 } });
+  p.on('pageerror', e => errors.push('pageerror(correctifs): ' + e.message));
+  await p.goto('file://' + path.join(here, 'home.html'));
+  await p.evaluate(([r, t]) => { Object.assign(window, r); if (t) document.documentElement.classList.add('layout-tv'); }, [reglages, tv]);
+  await p.evaluate(stub);
+  if (preparer) await p.evaluate(preparer);
+  await p.evaluate(script);
+  await p.waitForFunction(() => document.querySelectorAll('.mc-row').length === 10, { timeout: 8000 });
+  return p;
+};
+
+// C1 — jellyfin-web garde l'ancien accueil dans le DOM, cache par `hide` sur `.mainAnimatedPage`.
+for (const tv of [false, true]) {
+  const p = await accueilPret({ reglages: { __allowPrefs: true }, tv });
+  await p.addStyleTag({ content: '.hide{display:none!important}' });
+  await p.evaluate(() => {
+    const accueil = document.getElementById('homeTab');
+    const copie = accueil.cloneNode(true);
+    copie.querySelectorAll('.mc-row').forEach(r => r.remove());
+    const pages = document.createElement('div');
+    const ancienne = document.createElement('div');
+    const nouvelle = document.createElement('div');
+    ancienne.id = 'vueAncienne'; nouvelle.id = 'vueNouvelle';
+    ancienne.className = 'mainAnimatedPage'; nouvelle.className = 'mainAnimatedPage';
+    accueil.parentNode.insertBefore(pages, accueil);
+    ancienne.appendChild(accueil); nouvelle.appendChild(copie);
+    pages.appendChild(ancienne); pages.appendChild(nouvelle);
+    ancienne.classList.add('hide');
+    document.dispatchEvent(new CustomEvent('viewshow'));
+  });
+  await attendre(p, 1500);
+  const compter = () => p.evaluate(() => [document.querySelectorAll('#vueAncienne .mc-row').length, document.querySelectorAll('#vueNouvelle .mc-row').length]);
+  const ou = () => p.evaluate(() => {
+    const a = document.activeElement;
+    return { tuile: a.classList.contains('mc-prefs-tile'), nouvelle: !!a.closest('#vueNouvelle') };
+  });
+  const rendu = await compter();
+  if (!tv) noter('C1: le nouvel accueil recoit les rangees malgre l ancien, cache, dans le DOM', rendu[1] === 10, rendu);
+  const ouvrir = () => p.evaluate((t) => { const b = document.querySelector('#vueNouvelle ' + (t ? '.mc-prefs-tile' : '.mc-prefs-open')); if (b) { b.focus(); b.click(); } }, tv);
+  if (tv) {
+    await ouvrir();
+    await attendre(p, 800);
+    await p.keyboard.press('Escape');
+    await attendre(p, 200);
+    const ferme = await ou();
+    noter('C1: TV, panneau referme, le focus revient a la tuile de l accueil visible', ferme.tuile && ferme.nouvelle, ferme);
+  }
+  await ouvrir();
+  await attendre(p, 800);
+  await p.evaluate(() => { const b = document.querySelector('.mc-prefs-save'); if (b) b.click(); });
+  await attendre(p, 2000);
+  const apres = await compter();
+  if (!tv) noter('C1: apres « Enregistrer », plus de rangee perimee dans l accueil cache, l accueil visible est rendu', apres[0] === 0 && apres[1] === 10, apres);
+  if (tv) {
+    const garde = await ou();
+    noter('C1: TV, apres « Enregistrer », le focus revient a la tuile de l accueil visible', garde.tuile && garde.nouvelle, garde);
+  }
+  await p.close();
+}
+
 await browser.close();
 
 let failed = 0;
@@ -4901,6 +4966,7 @@ check('LOT B 31: telephone, Mes rangees : aucun nom tronque, boutons dans le pan
   prefsTelMesure.tronques.length === 0 && prefsTelMesure.boutonsDansLePanneau && prefsTelMesure.titre <= 23, prefsTelMesure);
 lotEResultats.forEach((mesure) => check(...mesure));
 lotFResultats.forEach((mesure) => check(...mesure));
+correctifs.forEach((mesure) => check(...mesure));
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');

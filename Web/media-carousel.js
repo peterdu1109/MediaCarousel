@@ -3384,6 +3384,27 @@
     // ------------------------------------------------------------------
 
     /**
+     * Vue que jellyfin-web garde dans le DOM en la cachant : `viewContainer.js` pose `hide` sur
+     * son `.mainAnimatedPage`. Après accueil, fiche, bouton Accueil, l'ancien accueil y reste.
+     */
+    function inHiddenView(node) {
+        return !!node.closest('.mainAnimatedPage.hide');
+    }
+
+    /** Le premier élément répondant au sélecteur hors des vues cachées. */
+    function queryShown(selector) {
+        var nodes = document.querySelectorAll(selector);
+
+        for (var i = 0; i < nodes.length; i++) {
+            if (!inHiddenView(nodes[i])) {
+                return nodes[i];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Repère le conteneur des sections de l'onglet Accueil visible.
      * Jellyfin construit `.homeSectionsContainer` avec un div `.section{N}` par section.
      */
@@ -3393,8 +3414,8 @@
         for (var i = 0; i < candidates.length; i++) {
             var candidate = candidates[i];
 
-            // Ignore l'onglet Favoris et toute section masquée.
-            if (candidate.closest('#favoritesTab')) {
+            // Ignore l'onglet Favoris et les vues cachées.
+            if (candidate.closest('#favoritesTab') || inHiddenView(candidate)) {
                 continue;
             }
 
@@ -4524,21 +4545,19 @@
         cache = {};
         emptyUntil = 0;
 
-        var container = findSectionsContainer();
+        // Toutes les vues, cachées comprises : un ancien accueil réaffiché garderait sinon les
+        // rangées d'avant, que render() ne remplace pas.
+        var rows = document.querySelectorAll('.' + HOME_CONTAINER_CLASS + ' .' + ROW_CLASS);
+        for (var i = 0; i < rows.length; i++) {
+            rows[i].parentNode.removeChild(rows[i]);
+        }
 
-        if (container) {
-            var rows = container.querySelectorAll('.' + ROW_CLASS);
-            for (var i = 0; i < rows.length; i++) {
-                rows[i].parentNode.removeChild(rows[i]);
-            }
-
-            // Une section masquée au rendu précédent doit réapparaître si le compte vient
-            // de décocher le masquage : sinon elle resterait invisible jusqu'au prochain
-            // rechargement de la page.
-            var hidden = container.querySelectorAll('.mc-hidden-native');
-            for (var j = 0; j < hidden.length; j++) {
-                hidden[j].classList.remove('mc-hidden-native');
-            }
+        // Une section masquée au rendu précédent doit réapparaître si le compte vient
+        // de décocher le masquage : sinon elle resterait invisible jusqu'au prochain
+        // rechargement de la page.
+        var hidden = document.querySelectorAll('.mc-hidden-native');
+        for (var j = 0; j < hidden.length; j++) {
+            hidden[j].classList.remove('mc-hidden-native');
         }
 
         render();
@@ -4556,7 +4575,7 @@
                 unmarkDialogInHistory();
             }
             var opener = hadFocus
-                ? (document.querySelector('.mc-prefs-tile') || document.querySelector('.mc-prefs-open'))
+                ? (queryShown('.mc-prefs-tile') || queryShown('.mc-prefs-open'))
                 : null;
 
             if (opener) {
@@ -4594,7 +4613,9 @@
         // Rangées réellement construites : une rangée cochée qui n'en fait pas partie n'a rien à montrer.
         var built = {};
         Array.prototype.forEach.call(document.querySelectorAll('.' + ROW_CLASS), function (row) {
-            built[row.mcRowId] = true;
+            if (!inHiddenView(row)) {
+                built[row.mcRowId] = true;
+            }
         });
 
         order.forEach(function (id, index) {
@@ -4998,8 +5019,8 @@
         var timer = window.setInterval(function () {
             tries++;
             // Toutes les rangées décochées : aucune tuile ne viendra, le bouton d'en-tête reste seul.
-            var tile = document.querySelector('.mc-prefs-tile')
-                || (tries >= 10 ? document.querySelector('.mc-prefs-open') : null);
+            var tile = queryShown('.mc-prefs-tile')
+                || (tries >= 10 ? queryShown('.mc-prefs-open') : null);
             var active = document.activeElement;
             var free = !active || active === document.body;
 
