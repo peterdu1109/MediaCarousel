@@ -1827,6 +1827,16 @@ Check("C4: une saison demandee en normal reste « Demande »", saisons4k.First(s
 Check("C4: une serie demandee en 4K seulement garde son bouton de demande",
     SerieASaisons("""{"status":1,"requests":[{"status":2,"is4k":true,"seasons":[{"seasonNumber":1},{"seasonNumber":2}]}]}""") != "requested");
 
+// P1 (2026-12-23) : le comptage par studio ou genre ne sert qu'aux filtres de contenu ; une limite de
+// bibliotheques seule se filtre sur la ventilation par bibliotheque. CatalogController depend de Jellyfin :
+// le controle porte sur son texte.
+var codeCatalogueP1 = CodeSansCommentaires(Path.Combine("Api", "CatalogController.cs"));
+Check("P1: le comptage par compte est reserve aux comptes a filtres de contenu",
+    codeCatalogueP1.Contains("restrictedUser = UserContentFilters.Has(user) ? user : null;", StringComparison.Ordinal));
+Check("P1: le filtre par bibliotheque reste applique a tout compte restreint",
+    codeCatalogueP1.Contains("!user.HasContentRestrictions()", StringComparison.Ordinal)
+    && codeCatalogueP1.Contains("GetUserRootFolder()", StringComparison.Ordinal));
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 

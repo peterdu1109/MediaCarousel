@@ -206,7 +206,9 @@ public class CatalogController : ControllerBase
             return null;
         }
 
-        restrictedUser = user;
+        // Une limite de bibliothèques seule est couverte par la ventilation par bibliothèque : le
+        // comptage par studio ou genre ne sert qu'aux filtres de contenu.
+        restrictedUser = UserContentFilters.Has(user) ? user : null;
 
         try
         {
