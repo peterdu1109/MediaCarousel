@@ -1306,6 +1306,8 @@ const rank = await sizing.evaluate(() => {
 // Animations : presence, decalage par rangee, et arret complet si le systeme le demande.
 const motion = await sizing.evaluate(() => {
   const rows = Array.from(document.querySelectorAll('.mc-row'));
+  // Une rangee entree perd son animation (C3) : on lit la regle d'entree.
+  rows[0].classList.remove('mc-entered');
   return {
     name: getComputedStyle(rows[0]).animationName,
     delays: rows.slice(0, 4).map(r => r.style.animationDelay),
@@ -4163,6 +4165,23 @@ for (const tv of [false, true]) {
     const garde = await ou();
     noter('C1: TV, apres « Enregistrer », le focus revient a la tuile de l accueil visible', garde.tuile && garde.nouvelle, garde);
   }
+  await p.close();
+}
+
+// C3 — le fondu d'entree rejouait a chaque reaffichage de l'accueil (display:none).
+{
+  const p = await accueilPret({ preparer: () => {
+    window.__entrees = 0;
+    document.addEventListener('animationstart', (e) => { if (e.animationName === 'mc-rise') window.__entrees++; });
+  } });
+  await attendre(p, 1500);
+  const premier = await p.evaluate(() => window.__entrees);
+  await p.evaluate(() => { document.getElementById('homeTab').style.display = 'none'; });
+  await attendre(p, 100);
+  await p.evaluate(() => { document.getElementById('homeTab').style.display = ''; });
+  await attendre(p, 900);
+  const total = await p.evaluate(() => window.__entrees);
+  noter('C3: le fondu des rangees joue au premier affichage et pas au reaffichage', premier === 10 && total === premier, { premier, total });
   await p.close();
 }
 

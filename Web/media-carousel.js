@@ -406,6 +406,7 @@
             '@keyframes mc-rise{from{opacity:0;transform:translate3d(0,16px,0);}',
             'to{opacity:1;transform:translate3d(0,0,0);}}',
             '.verticalSection.mc-row{animation:mc-rise .45s var(--mc-ease) both;}',
+            '.verticalSection.mc-row.mc-entered{animation:none;}',
 
             '.mc-row .mc-strip-wrap{position:relative;}',
             /* La bande porte `scrollX` — la classe que `allowSwipe()` de jellyfin-web
@@ -5462,6 +5463,13 @@
             }
         });
         observer.observe(document.body, { childList: true, subtree: true });
+
+        // Une animation CSS rejoue à chaque retour de display:none : une rangée entrée la perd.
+        document.addEventListener('animationend', function (event) {
+            if (event.animationName === 'mc-rise') {
+                event.target.classList.add('mc-entered');
+            }
+        });
 
         window.addEventListener('hashchange', onNavigation);
         document.addEventListener('viewshow', onNavigation);
