@@ -1837,6 +1837,13 @@ Check("P1: le filtre par bibliotheque reste applique a tout compte restreint",
     codeCatalogueP1.Contains("!user.HasContentRestrictions()", StringComparison.Ordinal)
     && codeCatalogueP1.Contains("GetUserRootFolder()", StringComparison.Ordinal));
 
+// C7 (2026-12-23) : limiter les bibliotheques ne masque pas les titres absents, le README doit le dire.
+var lisezMoi = racine is null ? string.Empty : File.ReadAllText(Path.Combine(racine.FullName, "README.md"));
+Check("C7: le README anglais dit que limiter les bibliotheques ne suffit pas",
+    lisezMoi.Contains("limiting libraries is not enough", StringComparison.Ordinal));
+Check("C7: le README francais dit que limiter les bibliotheques ne suffit pas",
+    lisezMoi.Contains("limiter les bibliothèques ne suffit pas", StringComparison.Ordinal));
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 
