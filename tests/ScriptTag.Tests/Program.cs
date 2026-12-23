@@ -1844,6 +1844,34 @@ Check("C7: le README anglais dit que limiter les bibliotheques ne suffit pas",
 Check("C7: le README francais dit que limiter les bibliotheques ne suffit pas",
     lisezMoi.Contains("limiter les bibliothèques ne suffit pas", StringComparison.Ordinal));
 
+// C5 (2026-12-23) : un recalcul qui attend (reglages enregistres pendant un autre) est annonce « en
+// cours », sinon la page cessait de suivre et gardait les anciens chiffres. Jamais bloque a vrai.
+var suivi = new RefreshHealth();
+suivi.BeginRun();
+var premiere = suivi.Queue();
+suivi.EndRun();
+Check("C5: entre le recalcul fini et celui qui attend, l'etat reste « en cours »", suivi.Snapshot().Running);
+suivi.BeginRun();
+suivi.Unqueue();
+suivi.EndRun();
+Check("C5: le recalcul attendu passe, plus rien « en cours »", !suivi.Snapshot().Running);
+var ancienne = suivi.Queue();
+var recente = suivi.Queue();
+suivi.Unqueue(ancienne);
+Check("C5: un passage qui echoue ne retire pas une attente plus recente", suivi.Snapshot().Running);
+suivi.Unqueue(recente);
+Check("C5: un passage qui ne part pas (annulation, erreur) retire son attente",
+    !suivi.Snapshot().Running && premiere < ancienne);
+var codeSuivi = CodeSansCommentaires(Path.Combine("Services", "RefreshOnSettingsChange.cs"));
+Check("C5: enregistrer annonce l'attente ; depart d'un recalcul, arret et echec la retirent",
+    codeSuivi.Contains("_ticket = _health.Queue();", StringComparison.Ordinal)
+    && codeSuivi.Contains("_health.Unqueue();", StringComparison.Ordinal)
+    && codeSuivi.Contains("_health.Unqueue(ticket);", StringComparison.Ordinal)
+    && System.Text.RegularExpressions.Regex.Matches(codeSuivi, @"CancelPending\(\)").Count == 3);
+Check("C5: « Recalculer maintenant » reste refuse (409) seulement quand un recalcul tourne vraiment",
+    CodeSansCommentaires(Path.Combine("Api", "TopListsController.cs")).Contains("_refreshService.IsRefreshing", StringComparison.Ordinal)
+    && !CodeSansCommentaires(Path.Combine("Api", "TopListsController.cs")).Contains("_health", StringComparison.Ordinal));
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 

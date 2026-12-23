@@ -29,6 +29,47 @@ public sealed class RefreshHealth
     private readonly List<RefreshFailure> _currentFailures = new();
     private RefreshReport _lastReport = RefreshReport.Never;
     private DateTime? _runningSinceUtc;
+    private bool _queued;
+    private long _queueTicket;
+
+    /// <summary>
+    /// Note qu'un recalcul attend son tour : il est annoncé « en cours » jusqu'à son départ.
+    /// </summary>
+    /// <returns>Le numéro de cette attente, pour <see cref="Unqueue(long)"/>.</returns>
+    public long Queue()
+    {
+        lock (_lock)
+        {
+            _queued = true;
+            return ++_queueTicket;
+        }
+    }
+
+    /// <summary>
+    /// Plus aucun recalcul n'attend : un passage part, ou le serveur s'arrête.
+    /// </summary>
+    public void Unqueue()
+    {
+        lock (_lock)
+        {
+            _queued = false;
+        }
+    }
+
+    /// <summary>
+    /// Retire une attente dont le passage n'est pas parti, sauf si une autre l'a remplacée.
+    /// </summary>
+    /// <param name="ticket">Le numéro rendu par <see cref="Queue"/>.</param>
+    public void Unqueue(long ticket)
+    {
+        lock (_lock)
+        {
+            if (ticket == _queueTicket)
+            {
+                _queued = false;
+            }
+        }
+    }
 
     /// <summary>
     /// Marque le début d'un recalcul.
@@ -87,14 +128,14 @@ public sealed class RefreshHealth
     }
 
     /// <summary>
-    /// Renvoie le bilan du dernier recalcul achevé, et si un recalcul est en cours.
+    /// Renvoie le bilan du dernier recalcul achevé, et si un recalcul est en cours ou attendu.
     /// </summary>
     /// <returns>Le bilan figé et l'état d'exécution.</returns>
     public (RefreshReport Report, bool Running) Snapshot()
     {
         lock (_lock)
         {
-            return (_lastReport, _runningSinceUtc.HasValue);
+            return (_lastReport, _runningSinceUtc.HasValue || _queued);
         }
     }
 }

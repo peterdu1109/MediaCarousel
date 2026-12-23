@@ -28,6 +28,7 @@ public sealed class RefreshOnSettingsChange : IHostedService, IDisposable
     private static readonly TimeSpan BusyRetry = TimeSpan.FromSeconds(15);
 
     private readonly TopListRefreshService _refreshService;
+    private readonly RefreshHealth _health;
     private readonly ITaskManager _taskManager;
     private readonly ILogger<RefreshOnSettingsChange> _logger;
     private readonly Timer _timer;
@@ -36,19 +37,23 @@ public sealed class RefreshOnSettingsChange : IHostedService, IDisposable
     private EventHandler<BasePluginConfiguration>? _handler;
     private string? _signature;
     private bool _homeRowsEnabled;
+    private long _ticket;
 
     /// <summary>
     /// Initialise une nouvelle instance de la classe <see cref="RefreshOnSettingsChange"/>.
     /// </summary>
     /// <param name="refreshService">Service de recalcul.</param>
+    /// <param name="health">Bilan du recalcul, qui annonce aussi celui qui attend.</param>
     /// <param name="taskManager">Gestionnaire des tâches planifiées, pour relancer l'intégration.</param>
     /// <param name="logger">Journal.</param>
     public RefreshOnSettingsChange(
         TopListRefreshService refreshService,
+        RefreshHealth health,
         ITaskManager taskManager,
         ILogger<RefreshOnSettingsChange> logger)
     {
         _refreshService = refreshService;
+        _health = health;
         _taskManager = taskManager;
         _logger = logger;
         _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
@@ -99,7 +104,7 @@ public sealed class RefreshOnSettingsChange : IHostedService, IDisposable
         }
 
         _refreshService.RunStarting -= OnRunStarting;
-        _timer.Change(Timeout.Infinite, Timeout.Infinite);
+        CancelPending();
 
         // Un recalcul lancé par un enregistrement s'interrompt à l'arrêt du serveur
         // au lieu de tenir le processus jusqu'au bout des appels externes.
@@ -110,9 +115,15 @@ public sealed class RefreshOnSettingsChange : IHostedService, IDisposable
     /// <summary>
     /// Un recalcul part avec les derniers réglages : celui qui attendait n'a plus lieu d'être.
     /// </summary>
-    private void OnRunStarting(object? sender, EventArgs e)
+    private void OnRunStarting(object? sender, EventArgs e) => CancelPending();
+
+    private void CancelPending()
     {
-        _timer.Change(Timeout.Infinite, Timeout.Infinite);
+        lock (_lock)
+        {
+            _timer.Change(Timeout.Infinite, Timeout.Infinite);
+            _health.Unqueue();
+        }
     }
 
     /// <inheritdoc />
@@ -155,7 +166,13 @@ public sealed class RefreshOnSettingsChange : IHostedService, IDisposable
         }
 
         _logger.LogInformation("Réglages enregistrés : recalcul des rangées dans {Delay}.", Delay);
-        _timer.Change(Delay, Timeout.InfiniteTimeSpan);
+        // Annoncé « en cours » dès maintenant : entre deux passages, la page cessait de suivre
+        // et gardait les anciens chiffres.
+        lock (_lock)
+        {
+            _ticket = _health.Queue();
+            _timer.Change(Delay, Timeout.InfiniteTimeSpan);
+        }
     }
 
     private void ReintegrateIfNeeded(bool enabled)
@@ -189,10 +206,17 @@ public sealed class RefreshOnSettingsChange : IHostedService, IDisposable
             return;
         }
 
-        _ = RunAsync();
+        long ticket;
+
+        lock (_lock)
+        {
+            ticket = _ticket;
+        }
+
+        _ = RunAsync(ticket);
     }
 
-    private async Task RunAsync()
+    private async Task RunAsync(long ticket)
     {
         try
         {
@@ -205,6 +229,12 @@ public sealed class RefreshOnSettingsChange : IHostedService, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Échec du recalcul lancé par l'enregistrement des réglages.");
+        }
+        finally
+        {
+            // Sans effet après un passage parti. S'il n'est pas parti (annulation, erreur au
+            // départ), rien ne doit rester annoncé « en cours ».
+            _health.Unqueue(ticket);
         }
     }
 }
