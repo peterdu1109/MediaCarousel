@@ -122,7 +122,8 @@ public class StatusController : ControllerBase
             NeverPlayed = new SectionStatusDto
             {
                 Enabled = config?.EnableNeverPlayedRow ?? false,
-                Count = neverPlayed.Entries.Count,
+                // La réserve du jour n'est pas la rangée : le bandeau annonce ce qui s'affiche.
+                Count = Math.Min(neverPlayed.Entries.Count, config?.NeverPlayedRowSize ?? 0),
                 Source = neverPlayed.Source,
                 GeneratedUtc = StatusRules.StampOf(neverPlayed)
             },

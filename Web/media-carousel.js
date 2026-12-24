@@ -1309,10 +1309,15 @@
         });
     }
 
-    function buildPlainCard(item) {
+    // `latest` : le dernier épisode ajouté (« De retour »), dit à la place de l'année.
+    function buildPlainCard(item, latest) {
+        var episode = latest && latest.SeasonNumber != null && latest.EpisodeNumber != null
+            ? t('card.episode', [latest.SeasonNumber, latest.EpisodeNumber])
+            : '';
+
         return nativeCard({
             name: item.Name || '',
-            secondary: item.ProductionYear ? String(item.ProductionYear) : '',
+            secondary: episode || (item.ProductionYear ? String(item.ProductionYear) : ''),
             imageUrl: imageUrl(item, 'Primary', 400),
             href: routeUrl(item),
             itemId: item.Id,
@@ -1503,6 +1508,7 @@
             'row.alltime': 'Les plus regardés de tous les temps',
             'row.global': 'Top mondial',
             'row.returning': 'De retour cette semaine',
+            'card.episode': 'S{0} É{1}',
             'row.neverplayed': 'Jamais vu',
             'row.because': 'Parce que tu as regardé…',
             'row.studios': 'Par studio',
@@ -1620,6 +1626,7 @@
             'row.alltime': 'Most watched of all time',
             'row.global': 'Global top',
             'row.returning': 'Back this week',
+            'card.episode': 'S{0} E{1}',
             'row.neverplayed': 'Never watched',
             'row.because': 'Because you watched…',
             'row.studios': 'By studio',
@@ -4296,7 +4303,7 @@
             function addPlain(entries, title) {
                 if (entries.length) {
                     rows.push(buildRow(title, entries.map(function (entry) {
-                        return entry.Item ? buildPlainCard(entry.Item) : '';
+                        return entry.Item ? buildPlainCard(entry.Item, entry) : '';
                     }).join('')));
                 }
             }

@@ -1813,6 +1813,49 @@ var jamaisVu = new LibraryRowBuilder(bibliotheque, comptes, NullLogger<LibraryRo
 Check("JAMAIS VU: un film avec une position de reprise est ecarte, comme un film lu",
     string.Join(",", jamaisVu.Entries.Select(e => e.Name)) == "neuf");
 
+// D72 : « Jamais vu » change de films chaque jour.
+var reserve = Enumerable.Range(0, 14).ToArray();
+string Tranche(int jour) => string.Join(",", DailyRotation.Order(reserve, 2, jour).Take(2));
+Check("D72: le lendemain, deux autres films", Tranche(0) == "0,1" && Tranche(1) == "2,3");
+Check("D72: sept jours sans redite, puis la reserve recommence",
+    Enumerable.Range(0, 7).SelectMany(jour => DailyRotation.Order(reserve, 2, jour).Take(2)).Distinct().Count() == 14
+    && Tranche(7) == Tranche(0));
+Check("D72: le reste de la reserve reste derriere, pour remplacer un titre masque",
+    DailyRotation.Order(reserve, 2, 6).OrderBy(n => n).SequenceEqual(reserve));
+Check("D72: une reserve pas plus grande que la rangee ne bouge pas",
+    DailyRotation.Order(reserve, 14, 3).SequenceEqual(reserve));
+var trenteFilms = Enumerable.Range(0, 30)
+    .Select(i => (BaseItem)new Movie { Id = Guid.NewGuid(), Name = "f" + i }).ToList();
+var grandeBibliotheque = Faux.Creer<ILibraryManager>((methode, arguments) => methode switch
+{
+    "GetItemIds" => new List<Guid>(),
+    "GetItemList" => arguments[0] is InternalItemsQuery { IsResumable: true } ? new List<BaseItem>() : trenteFilms,
+    "GetUserRootFolder" => new FauxRacine(),
+    _ => throw new NotSupportedException(methode)
+});
+var reserveBatie = new LibraryRowBuilder(grandeBibliotheque, comptes, NullLogger<LibraryRowBuilder>.Instance)
+    .BuildNeverPlayed(new PluginConfiguration { NeverPlayedRowSize = 2 }, CancellationToken.None);
+Check("D72: le calcul garde sept tranches en reserve", reserveBatie.Entries.Count == 14);
+
+// D73 : « De retour » dit la saison et l'episode arrives, pas l'annee.
+var serieRevenue = new MediaBrowser.Controller.Entities.TV.Series { Id = Guid.NewGuid(), Name = "revenue" };
+BaseItem Arrive(int saison, int numero) => new MediaBrowser.Controller.Entities.TV.Episode
+{
+    Id = Guid.NewGuid(), SeriesId = serieRevenue.Id, ParentIndexNumber = saison, IndexNumber = numero
+};
+var episodesArrives = new List<BaseItem> { Arrive(2, 1), Arrive(0, 9), Arrive(2, 5), Arrive(1, 8) };
+var bibliothequeSeries = Faux.Creer<ILibraryManager>((methode, _) => methode switch
+{
+    "GetItemList" => episodesArrives,
+    "GetItemById" => serieRevenue,
+    "GetUserRootFolder" => new FauxRacine(),
+    _ => throw new NotSupportedException(methode)
+});
+var deRetour = new LibraryRowBuilder(bibliothequeSeries, comptes, NullLogger<LibraryRowBuilder>.Instance)
+    .BuildReturningSeries(new PluginConfiguration(), CancellationToken.None);
+Check("D73: le plus avance des episodes arrives, les speciaux a defaut seulement",
+    deRetour.Entries.Single() is { SeasonNumber: 2, EpisodeNumber: 5 });
+
 // C4 (2026-12-23) : une demande 4K ne dit rien de la saison normale.
 const string serie4k = """
     {"id":1399,"seasons":[{"seasonNumber":1,"episodeCount":10},{"seasonNumber":2,"episodeCount":10}],

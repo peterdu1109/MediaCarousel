@@ -302,7 +302,12 @@ public class TopListsController : ControllerBase
         var libraryTargets = new List<TopListItemDto>();
         var showAbsent = GlobalTopFallback.ShowsAbsentEntries(user is not null && UserContentFilters.Has(user));
 
-        foreach (var entry in snapshot.Entries)
+        // « Jamais vu » publie une réserve : sa tranche du jour passe devant.
+        var entries = kind == TopListKind.NeverPlayed
+            ? DailyRotation.Order(snapshot.Entries, take, DateOnly.FromDateTime(DateTime.Now).DayNumber)
+            : snapshot.Entries;
+
+        foreach (var entry in entries)
         {
             if (items.Count == take)
             {
@@ -335,6 +340,8 @@ public class TopListsController : ControllerBase
                 Rank = items.Count + 1,
                 Name = entry.Name,
                 ProductionYear = entry.ProductionYear,
+                SeasonNumber = entry.SeasonNumber,
+                EpisodeNumber = entry.EpisodeNumber,
                 TmdbId = entry.TmdbId,
                 ImdbId = entry.ImdbId,
                 // Relayée par le plugin : sans cela, chaque navigateur irait chercher

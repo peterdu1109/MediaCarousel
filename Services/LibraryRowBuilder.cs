@@ -140,7 +140,8 @@ public sealed class LibraryRowBuilder
         var entries = candidates
             .Where(item => !played.Contains(item.Id)
                 && !LibraryFilter.IsExcluded(_libraryManager, item, excludedLibraries, config.ExcludeChannelContent))
-            .Take(size)
+            // La réserve dépasse la rangée : la tranche affichée change chaque jour.
+            .Take(size * DailyRotation.Days)
             .Select((item, index) => ToEntry(item, index + 1))
             .ToArray();
 
@@ -197,8 +198,22 @@ public sealed class LibraryRowBuilder
         });
 
         var seriesCache = new Dictionary<Guid, BaseItem?>();
-        var seen = new HashSet<Guid>();
         var entries = new List<TopListEntry>(size);
+        var seen = new HashSet<Guid>();
+
+        // Le plus avancé des épisodes arrivés : une saison ajoutée d'un coup ne doit pas
+        // afficher le premier que la requête rencontre. Les spéciaux ne passent qu'à défaut.
+        var latest = episodes
+            .OfType<Episode>()
+            .Where(e => e.ParentIndexNumber.HasValue && e.IndexNumber.HasValue)
+            .GroupBy(e => e.SeriesId)
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .OrderByDescending(e => e.ParentIndexNumber > 0)
+                    .ThenByDescending(e => e.ParentIndexNumber)
+                    .ThenByDescending(e => e.IndexNumber)
+                    .First());
 
         // Les épisodes arrivent du plus récent au plus ancien : la première occurrence
         // d'une série donne donc son rang.
@@ -226,7 +241,14 @@ public sealed class LibraryRowBuilder
                 continue;
             }
 
-            entries.Add(ToEntry(series, entries.Count + 1));
+            var entry = ToEntry(series, entries.Count + 1);
+            if (latest.TryGetValue(typed.SeriesId, out var newest))
+            {
+                entry.SeasonNumber = newest.ParentIndexNumber;
+                entry.EpisodeNumber = newest.IndexNumber;
+            }
+
+            entries.Add(entry);
         }
 
         _logger.LogInformation(

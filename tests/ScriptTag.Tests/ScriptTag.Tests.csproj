@@ -50,6 +50,7 @@
     <Compile Include="../../Providers/TmdbTrendingProvider.cs" />
     <Compile Include="../../Configuration/PluginConfiguration.cs" />
     <Compile Include="../../Services/LibraryRowBuilder.cs" />
+    <Compile Include="../../Services/DailyRotation.cs" />
     <Compile Include="../../Services/LibraryFilter.cs" />
     <Compile Include="../../Services/GlobalTopRematch.cs" />
     <Compile Include="../../Services/GlobalTopFallback.cs" />

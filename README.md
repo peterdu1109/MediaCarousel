@@ -89,7 +89,7 @@ Go to **Dashboard → Plugins → Media Carousel**. The page is in French or Eng
 | **Home rows** | All but Worldwide Top and Most watched of all time | One checkbox per row, and arrows to set their order. |
 | **Period (days)** | `30` | Server Top period. `7` for the week, `0` for all time. |
 | **Row title**, **Number of titles** and other counts | `10` per ranking, `20` elsewhere, `6` genres | Row by row: its title (except genre rows) and how many titles, series, movies, studios or genres it shows. |
-| **Episodes added in the last (days)** | `7` | **Back this week**: how recent a new episode must be for its series to show. |
+| **Episodes added in the last (days)** | `7` | **Back this week**: how recent a new episode must be for its series to show. The card gives the season and episode that arrived. |
 | **Minimum rating (out of 10)** | `7` | **Never watched**: movies rated lower are left out. |
 | **Worldwide Top** | `off` | Source (TMDB or Trakt), list and **API key**. The key stays on the server. |
 | **Media types** (Worldwide Top) | `Movies` | **Movies**, **Series** or **Movies and series**. For a series row next to the movie row, choose **Movies and series** and tick the box below. |
@@ -119,7 +119,7 @@ API keys are free: **TMDB** on [themoviedb.org → Settings → API](https://www
 ## ⚠️ Known Limits
 
 *   **Samsung TVs:** the official app carries its own copy of the web interface and doesn't load the server's. Apps2Samsung can add the rows: see [Installation](#-installation). LG (webOS): not tested.
-*   **Never watched** only covers movies: Jellyfin only marks a series as watched once all its episodes are.
+*   **Never watched** only covers movies: Jellyfin only marks a series as watched once all its episodes are. It shows other movies each day, when enough of them qualify.
 *   **Because you watched** depends on the last movie or episode each account finished.
 *   **Other plugins:** Media Carousel adds its own script tag without touching the others, and **Hide them** (Jellyfin sections) only hides sections built by Jellyfin, never the rows of other plugins.
 
@@ -224,7 +224,7 @@ Va dans **Tableau de bord → Extensions → Media Carousel**. La page est en fr
 | **Rangées de l'accueil** | Toutes sauf Top mondial et Les plus regardés de tous les temps | Une case par rangée, et des flèches pour les ranger. |
 | **Période (jours)** | `30` | Période du Top du serveur. `7` pour la semaine, `0` depuis toujours. |
 | **Titre de la rangée**, **Nombre de titres** et autres quantités | `10` par classement, `20` ailleurs, `6` genres | Rangée par rangée : son titre (sauf les rangées de genres) et combien de titres, séries, films, studios ou genres elle montre. |
-| **Épisodes ajoutés depuis (jours)** | `7` | **De retour cette semaine** : ancienneté maximale d'un nouvel épisode pour que sa série apparaisse. |
+| **Épisodes ajoutés depuis (jours)** | `7` | **De retour cette semaine** : ancienneté maximale d'un nouvel épisode pour que sa série apparaisse. La carte indique la saison et l'épisode arrivés. |
 | **Note minimale (sur 10)** | `7` | **Jamais vu** : les films moins bien notés sont écartés. |
 | **Top mondial** | `désactivé` | Source (TMDB ou Trakt), liste et **Clé d'API**. La clé reste sur le serveur. |
 | **Types de médias** (Top mondial) | `Films` | **Films**, **Séries** ou **Films et séries**. Pour une rangée de séries à côté de celle des films, choisis **Films et séries** et coche la case ci-dessous. |
@@ -254,7 +254,7 @@ Les clés d'API sont gratuites : **TMDB** sur [themoviedb.org → Paramètres �
 ## ⚠️ Limites connues
 
 *   **Télés Samsung :** l'appli officielle embarque sa propre copie de l'interface web et ne charge pas celle du serveur. Apps2Samsung peut ajouter les rangées : voir [Installation](#-installation-1). LG (webOS) : non testé.
-*   **Jamais vu** ne concerne que les films : Jellyfin ne marque une série comme vue que lorsque tous ses épisodes le sont.
+*   **Jamais vu** ne concerne que les films : Jellyfin ne marque une série comme vue que lorsque tous ses épisodes le sont. La rangée propose d’autres films chaque jour, quand il y en a assez.
 *   **Parce que tu as regardé** dépend du dernier film ou épisode terminé par chaque compte.
 *   **Autres plugins :** Media Carousel ajoute son propre script sans toucher aux autres, et **Les masquer** (sections de Jellyfin) ne masque que les sections construites par Jellyfin, jamais les rangées d'autres plugins.
 

@@ -30,6 +30,12 @@ public sealed class TopListItemDto
     /// <summary>Obtient ou définit l'année de production, si connue.</summary>
     public int? ProductionYear { get; set; }
 
+    /// <summary>Obtient ou définit la saison du dernier épisode ajouté (rangée « de retour »).</summary>
+    public int? SeasonNumber { get; set; }
+
+    /// <summary>Obtient ou définit le numéro de ce dernier épisode.</summary>
+    public int? EpisodeNumber { get; set; }
+
     /// <summary>Obtient ou définit l'identifiant TMDB, si connu.</summary>
     public string? TmdbId { get; set; }
 

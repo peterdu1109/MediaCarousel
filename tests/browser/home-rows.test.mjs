@@ -105,6 +105,8 @@ const stub = () => {
       if (url.includes('Rows/Returning')) return Promise.resolve({
         Items: [1, 2].map(i => ({
           Rank: i, Name: 'Serie ' + i,
+          // D73 : la seconde a son dernier episode, la premiere vient d'un instantane d'avant.
+          ...(i === 2 ? { SeasonNumber: 2, EpisodeNumber: 5 } : {}),
           // Une serie est un DOSSIER qui s'ouvre pourtant sur sa fiche : c'est cette
           // combinaison, absente du banc jusqu'ici, qui revelait le mauvais routage.
           Item: {
@@ -4171,6 +4173,18 @@ for (const tv of [false, true]) {
     const garde = await ou();
     noter('C1: TV, apres « Enregistrer », le focus revient a la tuile de l accueil visible', garde.tuile && garde.nouvelle, garde);
   }
+  await p.close();
+}
+
+// D73 — la seconde ligne d'une carte « De retour » dit la saison et l'episode.
+{
+  const p = await accueilPret();
+  const lignes = await p.evaluate(() => ['Serie 1', 'Serie 2'].map((nom) => {
+    const carte = Array.from(document.querySelectorAll('.mc-row .card')).find(c => c.textContent.includes(nom));
+    const seconde = carte && carte.querySelector('.cardText-secondary');
+    return seconde ? seconde.textContent.trim() : '';
+  }));
+  noter('D73: « De retour » affiche S2 É5, et rien de faux sans episode connu', lignes[0] === '' && lignes[1] === 'S2 É5', lignes);
   await p.close();
 }
 
