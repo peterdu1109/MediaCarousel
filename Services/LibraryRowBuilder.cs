@@ -183,6 +183,8 @@ public sealed class LibraryRowBuilder
             IncludeItemTypes = new[] { BaseItemKind.Episode },
             AncestorIds = libraries,
             IsFolder = false,
+            // Un épisode seulement annoncé (absent du serveur) n'est pas arrivé.
+            IsVirtualItem = false,
             Recursive = true,
             MinDateCreated = DateTime.UtcNow.AddDays(-days),
             OrderBy = new[] { (ItemSortBy.DateCreated, SortOrder.Descending) },

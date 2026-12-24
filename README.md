@@ -254,7 +254,7 @@ Les clés d'API sont gratuites : **TMDB** sur [themoviedb.org → Paramètres �
 ## ⚠️ Limites connues
 
 *   **Télés Samsung :** l'appli officielle embarque sa propre copie de l'interface web et ne charge pas celle du serveur. Apps2Samsung peut ajouter les rangées : voir [Installation](#-installation-1). LG (webOS) : non testé.
-*   **Jamais vu** ne concerne que les films : Jellyfin ne marque une série comme vue que lorsque tous ses épisodes le sont. La rangée propose d’autres films chaque jour, quand il y en a assez.
+*   **Jamais vu** ne concerne que les films : Jellyfin ne marque une série comme vue que lorsque tous ses épisodes le sont. La rangée propose d'autres films chaque jour, quand il y en a assez.
 *   **Parce que tu as regardé** dépend du dernier film ou épisode terminé par chaque compte.
 *   **Autres plugins :** Media Carousel ajoute son propre script sans toucher aux autres, et **Les masquer** (sections de Jellyfin) ne masque que les sections construites par Jellyfin, jamais les rangées d'autres plugins.
 

@@ -1844,16 +1844,22 @@ BaseItem Arrive(int saison, int numero) => new MediaBrowser.Controller.Entities.
     Id = Guid.NewGuid(), SeriesId = serieRevenue.Id, ParentIndexNumber = saison, IndexNumber = numero
 };
 var episodesArrives = new List<BaseItem> { Arrive(2, 1), Arrive(0, 9), Arrive(2, 5), Arrive(1, 8) };
-var bibliothequeSeries = Faux.Creer<ILibraryManager>((methode, _) => methode switch
+// Un episode annonce mais absent du serveur (virtuel) n'est pas arrive.
+var annonce = (MediaBrowser.Controller.Entities.TV.Episode)Arrive(2, 10);
+annonce.IsVirtualItem = true;
+episodesArrives.Add(annonce);
+var bibliothequeSeries = Faux.Creer<ILibraryManager>((methode, arguments) => methode switch
 {
-    "GetItemList" => episodesArrives,
+    "GetItemList" => arguments[0] is InternalItemsQuery { IsVirtualItem: false }
+        ? episodesArrives.Where(e => !e.IsVirtualItem).ToList()
+        : episodesArrives,
     "GetItemById" => serieRevenue,
     "GetUserRootFolder" => new FauxRacine(),
     _ => throw new NotSupportedException(methode)
 });
 var deRetour = new LibraryRowBuilder(bibliothequeSeries, comptes, NullLogger<LibraryRowBuilder>.Instance)
     .BuildReturningSeries(new PluginConfiguration(), CancellationToken.None);
-Check("D73: le plus avance des episodes arrives, les speciaux a defaut seulement",
+Check("D73: le plus avance des episodes arrives (ni special ni simplement annonce)",
     deRetour.Entries.Single() is { SeasonNumber: 2, EpisodeNumber: 5 });
 
 // C4 (2026-12-23) : une demande 4K ne dit rien de la saison normale.
