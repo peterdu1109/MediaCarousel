@@ -4316,6 +4316,33 @@ for (const [nom, largeur, tv] of [['telephone', 360, false], ['TV', 1280, true]]
   await p.close();
 }
 
+// TV : le defileur de jellyfin-web appelle scrollTo({left, behavior:'instant'}) sur la bande, qui
+// sautait d'une carte a l'autre alors que les rangees natives coulissent.
+const glissements = {};
+for (const [nom, tv, motion] of [['tv', true, 'no-preference'], ['bureau', false, 'no-preference'], ['calme', true, 'reduce']]) {
+  const p = await browser.newPage({ viewport: { width: 800, height: 900 }, reducedMotion: motion });
+  p.on('pageerror', e => errors.push('pageerror(glisse ' + nom + '): ' + e.message));
+  await p.goto('file://' + path.join(here, 'home.html'));
+  if (tv) await p.evaluate(() => document.documentElement.classList.add('layout-tv'));
+  await p.evaluate(stub);
+  await p.evaluate(script);
+  await p.waitForFunction(() => document.querySelectorAll('.mc-row').length === 10, { timeout: 8000 });
+  glissements[nom] = await p.evaluate(async () => {
+    const bande = document.querySelector('.mc-row .mc-strip');
+    const attendre = (ms) => new Promise(r => setTimeout(r, ms));
+    bande.scrollTo({ left: 400, behavior: 'instant' });
+    const aussitot = bande.scrollLeft;
+    await attendre(500);
+    const fin = bande.scrollLeft;
+    // Un nouvel appel en cours de route annule le precedent.
+    bande.scrollTo({ left: 50, behavior: 'instant' });
+    bande.scrollTo({ left: 300, behavior: 'instant' });
+    await attendre(500);
+    return { aussitot, fin, apresDeux: bande.scrollLeft, accroche: getComputedStyle(bande).scrollSnapType };
+  });
+  await p.close();
+}
+
 await browser.close();
 
 let failed = 0;
@@ -5117,6 +5144,12 @@ check('LOT B 31: telephone, Mes rangees : aucun nom tronque, boutons dans le pan
 lotEResultats.forEach((mesure) => check(...mesure));
 lotFResultats.forEach((mesure) => check(...mesure));
 correctifs.forEach((mesure) => check(...mesure));
+check('TV: la bande glisse vers sa position au lieu d y sauter, sans accroche, et le dernier appel l emporte',
+  glissements.tv.aussitot === 0 && glissements.tv.fin === 400 && glissements.tv.apresDeux === 300 && glissements.tv.accroche === 'none', glissements.tv);
+check('Ordinateur: le defilement de la bande reste celui du navigateur',
+  glissements.bureau.aussitot > 0 && glissements.bureau.accroche !== 'none', glissements.bureau);
+check('TV et animations reduites: la bande se place d un coup',
+  glissements.calme.aussitot > 0, glissements.calme);
 check('aucune erreur js', errors.length === 0, errors);
 
 console.log(failed === 0 ? '\nTous les tests passent.' : '\n' + failed + ' echec(s).');

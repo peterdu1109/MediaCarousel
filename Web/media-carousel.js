@@ -430,6 +430,9 @@
             '.mc-row .mc-strip::after{content:"";flex:0 0 var(--mc-side-padding);}',
             '.mc-row .mc-strip>*{scroll-snap-align:start;}',
             '.mc-row .mc-strip::-webkit-scrollbar{display:none;}',
+            // TV : la position visée par Jellyfin est suivie en glissant (voir wireTvGlide()) ;
+            // l'accroche ramènerait chaque image intermédiaire sur une carte.
+            '.layout-tv .mc-row .mc-strip{scroll-snap-type:none;}',
             /* Une carte native a une largeur fixe ; sans cela, flexbox la comprime dès
                que la bande déborde. */
             '.mc-row .mc-strip>.card{flex:0 0 auto;}',
@@ -3127,6 +3130,7 @@
 
         wireArrows(section);
         wireCardLinks(section);
+        wireTvGlide(section.querySelector('.mc-strip'));
         watchImages(section.querySelector('.mc-strip'));
         return section;
     }
@@ -3182,6 +3186,49 @@
                 target.click();
             }
         });
+    }
+
+    // Durée du glissement d'une bande à la télécommande : à 270 ms, comme Jellyfin, il paraissait lent.
+    var TV_GLIDE_MS = 150;
+
+    /**
+     * À la télécommande, le défileur de jellyfin-web place la bande par
+     * `scrollTo({ left, behavior: 'instant' })` : elle sautait d'une carte à l'autre alors que les
+     * rangées natives coulissent (mesuré sur une box Freebox). `behavior` l'emporte sur la règle
+     * CSS `scroll-behavior`, on anime donc ici la position demandée.
+     */
+    function wireTvGlide(strip) {
+        var direct = strip.scrollTo;
+        var frame = 0;
+
+        if (typeof direct !== 'function' || typeof window.requestAnimationFrame !== 'function') {
+            return;
+        }
+
+        strip.scrollTo = function (options) {
+            // Le nouvel appel l'emporte : un appui répété repart de là où la bande en est.
+            window.cancelAnimationFrame(frame);
+
+            if (!options || typeof options.left !== 'number' || layoutCardClass() !== ' show-focus'
+                || prefersReducedMotion()) {
+                direct.apply(strip, arguments);
+                return;
+            }
+
+            var from = strip.scrollLeft;
+            var to = Math.max(0, Math.min(options.left, strip.scrollWidth - strip.clientWidth));
+            var start = Date.now();
+
+            (function step() {
+                var rest = 1 - Math.min(1, (Date.now() - start) / TV_GLIDE_MS);
+
+                strip.scrollLeft = to - (to - from) * rest * rest;
+
+                if (rest > 0) {
+                    frame = window.requestAnimationFrame(step);
+                }
+            }());
+        };
     }
 
     function wireArrows(section) {
