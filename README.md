@@ -142,6 +142,7 @@ API keys are free: **TMDB** on [themoviedb.org → Settings → API](https://www
 | [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin) | A streaming-inspired theme for PC, phone and TV (Jellyfin 12) |
 | [**NotifySync**](https://github.com/ElieMFR/NotifySync) | A notification bell with the latest movies, series and music added |
 | [**OpEdSync**](https://github.com/ElieMFR/OpEdSync) | The opening of your favorite anime, as soon as you open its page |
+| [**Méduse TV**](https://github.com/ElieMFR/MeduseTV) | Your Jellyfin on Android TV, with your theme and plugins, driven with the remote |
 
 Media Carousel fits naturally into ElegantFin Cinema Edition. You can change the rows' colors and side margin from Jellyfin's custom CSS:
 
@@ -277,6 +278,7 @@ Les clés d'API sont gratuites : **TMDB** sur [themoviedb.org → Paramètres �
 | [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin) | Un thème inspiré du streaming, sur PC, téléphone et TV (Jellyfin 12) |
 | [**NotifySync**](https://github.com/ElieMFR/NotifySync) | Une cloche de notifications avec les derniers films, séries et musiques ajoutés |
 | [**OpEdSync**](https://github.com/ElieMFR/OpEdSync) | Le générique de tes animés préférés, dès que tu ouvres leur page |
+| [**Méduse TV**](https://github.com/ElieMFR/MeduseTV) | Ton Jellyfin sur Android TV, avec ton thème et tes plugins, à la télécommande |
 
 Media Carousel s'intègre naturellement à ElegantFin Cinema Edition. Tu peux changer les couleurs et la marge latérale des rangées dans le CSS personnalisé de Jellyfin :
 
