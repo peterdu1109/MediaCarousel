@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/peterdu1109/MediaCarousel/main/icon.png",
     "versions": [
       {
+        "version": "4.11.3.0",
+        "changelog": "<a style='color:white;text-decoration:none' href=\"https://github.com/peterdu1109/MediaCarousel/releases/tag/4.11.3\">📋 <span style='text-decoration:underline'>Release Notes v4.11.3</span></a>",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/peterdu1109/MediaCarousel/releases/download/4.11.3/JellyfinCarouselPlugin.zip",
+        "checksum": "850dc106bd06ebd1bcb02d27c4eb15e2",
+        "timestamp": "2026-12-26T18:31:57Z"
+      },
+      {
         "version": "4.11.2.0",
         "changelog": "<a style='color:white;text-decoration:none' href=\"https://github.com/peterdu1109/MediaCarousel/releases/tag/4.11.2\">📋 <span style='text-decoration:underline'>Release Notes v4.11.2</span></a>",
         "targetAbi": "12.0.0.0",
