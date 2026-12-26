@@ -271,7 +271,7 @@ public sealed class ScriptInjectionTask : IScheduledTask
         catch (UnauthorizedAccessException)
         {
             _logger.LogWarning(
-                "Accès refusé à {Path}. Installez le plugin « File Transformation » pour intégrer les rangées sans écrire sur le disque.",
+                "Accès refusé à {Path}. Installe le plugin « File Transformation » pour intégrer les rangées sans écrire sur le disque.",
                 path);
         }
         catch (IOException ex)

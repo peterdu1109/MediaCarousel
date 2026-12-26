@@ -699,6 +699,13 @@ const chiffresSeerrRefuse = await chiffresSeerr();
 await changerSeerr(true);
 await seerrPage.waitForTimeout(300);
 const chiffresSeerrPret = await chiffresSeerr();
+// Verification sans reponse : la tuile ne promet pas encore le bouton.
+await seerrPage.evaluate(() => {
+  window.__reponseEssai = new Promise(() => {});
+  document.querySelector('#SeerrUrl').dispatchEvent(new Event('change'));
+});
+await seerrPage.waitForTimeout(100);
+const chiffresSeerrEnCours = await chiffresSeerr();
 await seerrPage.close();
 
 // ANGLAIS — un compte regle en anglais (ou un navigateur anglais) a toute la page en anglais.
@@ -1038,6 +1045,10 @@ check('CHIFFRES: sans ce filtre, les 9 absents sont a demander',
   /^pending:9:absents/.test(chiffresSansFiltre.tuiles[2]), chiffresSansFiltre.tuiles);
 check('CHIFFRES: Seerr pret, les absents se demandent via Seerr',
   /^ok:9:.*Seerr/.test(chiffresSeerrPret.tuiles[2]) && chiffresSeerrPret.seerr.state === 'ok', chiffresSeerrPret);
+check('CHIFFRES: Seerr injoignable, la tuile avertit qu aucun bouton « Demander » ne viendra',
+  chiffresSeerrRefuse.tuiles[2] === 'warn:9:connexion à Seerr impossible, aucun bouton « Demander »', chiffresSeerrRefuse.tuiles);
+check('CHIFFRES: pendant la verification, la tuile ne promet pas le bouton',
+  chiffresSeerrEnCours.tuiles[2] === 'pending:9:absents de la bibliothèque', chiffresSeerrEnCours.tuiles);
 check('SANTE: quatre services, File Transformation absent signale',
   loaded.chips.length === 4 && loaded.chips[0].indexOf('off') === 0 && /^warn:.*File Transformation/.test(loaded.chips[3]),
   loaded.chips);
@@ -1292,6 +1303,10 @@ check('COMPTES: sans compte personnalise, pas de bouton de remise a zero', miseE
 const sourcePage = (await import('node:fs')).readFileSync(path.join(repo, 'Configuration', 'configPage.html'), 'utf8');
 const vouvoyes = sourcePage.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => /\b(vous|votre|vos|veuillez|n.avez|avez-vous)\b/i.test(l)).map(([n]) => n);
 check('LANGUE: la page de configuration tutoie partout', vouvoyes.length === 0, vouvoyes);
+// Un imperatif en « -ez » vouvoie aussi, sans le mot « vous ».
+const tableFr = sourcePage.slice(sourcePage.indexOf('fr: {'), sourcePage.indexOf('en: {'));
+const imperatifs = (tableFr.match(/(?<![\p{L}])(?!(?:chez|assez)(?![\p{L}]))\p{L}+ez(?![\p{L}])/giu) || []);
+check('LANGUE: aucun imperatif en « -ez » dans les textes francais', tableFr.length > 1000 && imperatifs.length === 0, imperatifs);
 check('RECALCUL: le suivi continue au-dela de 10 secondes tant que le serveur calcule', releves.n >= 12 && releves.attend === 1, releves);
 check('RECALCUL: il s arrete quand le serveur a fini', apresFin === 0, apresFin);
 check('RECALCUL: quitter la page arrete le suivi', avantSortie === 1 && apresSortie === 0, [avantSortie, apresSortie]);

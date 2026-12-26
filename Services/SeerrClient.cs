@@ -537,7 +537,7 @@ public sealed class SeerrClient
         if (account is null)
         {
             _logger.LogInformation(
-                "Aucun compte Seerr n'est lié au compte Jellyfin {UserId} : importez-le depuis Seerr.",
+                "Aucun compte Seerr n'est lié au compte Jellyfin {UserId} : importe-le depuis Seerr.",
                 jellyfinUserId);
         }
 
@@ -616,7 +616,7 @@ public sealed class SeerrClient
         // proxy qui renvoie vers sa page de connexion.
         if (code >= 300 && code < 400)
         {
-            _logger.LogWarning("Seerr répond par une redirection ({Status}) : corrigez l'adresse dans les réglages.", code);
+            _logger.LogWarning("Seerr répond par une redirection ({Status}) : corrige l'adresse dans les réglages.", code);
             return SeerrFailure.Redirected;
         }
 

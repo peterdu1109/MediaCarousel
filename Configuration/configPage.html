@@ -817,7 +817,7 @@
                    des sections de Jellyfin sont ceux de jellyfin-web (fr.json, en-us.json). */
                 var strings = {
                     fr: {
-                        intro: 'Des rangées façon Netflix sur la page d\'accueil. Cochez-les et rangez-les ci-dessous : elles se recalculent toutes seules.',
+                        intro: 'Des rangées façon Netflix sur la page d\'accueil. Coche-les et range-les ci-dessous : elles se recalculent toutes seules.',
                         healthLabel: 'Services utilisés',
                         statusLabel: 'Chiffres clés',
                         refreshNow: 'Recalculer maintenant',
@@ -971,6 +971,7 @@
                         figGlobalPending: 'au prochain calcul',
                         figRequest: 'À demander',
                         figRequestSeerr: 'bouton « Demander » via Seerr',
+                        figRequestSeerrFailed: 'connexion à Seerr impossible, aucun bouton « Demander »',
                         figRequestNoSeerr: 'absents de la bibliothèque',
                         figRequestHidden: 'seuls les titres présents sont gardés',
                         figAccounts: 'Accueil personnalisé',
@@ -1017,12 +1018,12 @@
                         // Doublons
                         dupOne: 'Ce classement apparaîtra deux fois',
                         dupMany: 'Deux classements apparaîtront en double',
-                        dupText: '{list} : la rangée et la collection portent le même nom, et les deux s\'affichent sur la page d\'accueil. Renommez l\'une des deux, ou décochez « Créer aussi une collection » dans les réglages avancés.',
+                        dupText: '{list} : la rangée et la collection portent le même nom, et les deux s\'affichent sur la page d\'accueil. Renomme l\'une des deux, ou décoche « Créer aussi une collection » dans les réglages avancés.',
 
                         // Seerr
                         seerrTesting: 'Essai en cours…',
-                        seerrOk: 'Connexion réussie. Enregistrez pour activer les demandes.',
-                        seerrInvalid: 'Renseignez une adresse commençant par http:// ou https://, et la clé d\'API.',
+                        seerrOk: 'Connexion réussie. Enregistre pour activer les demandes.',
+                        seerrInvalid: 'Renseigne une adresse commençant par http:// ou https://, et la clé d\'API.',
                         seerrUnauthorized: 'Seerr refuse cette clé d\'API.',
                         seerrForbidden: 'Seerr accepte la clé, mais elle n\'a pas les droits nécessaires.',
                         seerrOffline: 'Seerr ne répond pas à cette adresse depuis le serveur Jellyfin.',
@@ -1195,6 +1196,7 @@
                         figGlobalPending: 'after the next refresh',
                         figRequest: 'To request',
                         figRequestSeerr: '“Request” button via Seerr',
+                        figRequestSeerrFailed: 'cannot connect to Seerr, no “Request” button',
                         figRequestNoSeerr: 'missing from the library',
                         figRequestHidden: 'only titles you have are kept',
                         figAccounts: 'Custom home',
@@ -2086,9 +2088,12 @@
                     if (field('GlobalTopLibraryOnly').checked) {
                         html += tile('off', t('figRequest'), '—', t('figRequestHidden'));
                     } else {
+                        // Le bouton n'est annoncé qu'après une réponse de Seerr, comme sa pastille.
                         var seerr = field('EnableSeerrRequests').checked && seerrReady();
-                        html += tile(seerr ? 'ok' : 'pending', t('figRequest'), String(total - have),
-                            t(seerr ? 'figRequestSeerr' : 'figRequestNoSeerr'));
+                        var promised = seerr && seerrCheck === 'ok';
+                        var failed = seerr && seerrCheck === 'failed';
+                        html += tile(promised ? 'ok' : failed ? 'warn' : 'pending', t('figRequest'), String(total - have),
+                            t(promised ? 'figRequestSeerr' : failed ? 'figRequestSeerrFailed' : 'figRequestNoSeerr'));
                     }
 
                     return html;
