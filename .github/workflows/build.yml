@@ -21,8 +21,9 @@ concurrency:
 env:
   CATALOG: manifest.json
   # Vide depuis la 4.6.0 : les tags a venir sont X.Y.Z. Les tags X.Y.Z-jf12 existants restent, et le
-  # `git describe --match "*"` ci-dessous les retrouve comme tag precedent (le plus proche dans
-  # l'ascendance de HEAD). Les URL du catalogue deja publiees gardent leur suffixe.
+  # `git describe --match '[0-9]*.[0-9]*.[0-9]*'` ci-dessous les retrouve aussi comme tag precedent
+  # (le plus proche dans l'ascendance de HEAD), sans prendre main-avant-fusion-2026-11-22.
+  # Les URL du catalogue deja publiees gardent leur suffixe.
   TAG_SUFFIX: ""
   TARGET_ABI: 12.0.0.0
 
@@ -48,8 +49,7 @@ jobs:
           # Tag le plus proche dans l'ascendance de HEAD, et non le plus haut du depot :
           # les lignes 10.11 et 12 partagent le meme espace de tags, et prendre le plus
           # haut faisait lire a chacune les versions de l'autre.
-          LAST_TAG=$(git describe --tags --abbrev=0 --match "*${TAG_SUFFIX}" 2>/dev/null \
-            || git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
+          LAST_TAG=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
           if [ -z "$LAST_TAG" ]; then
             RANGE=""
           else
@@ -104,8 +104,7 @@ jobs:
           # Tag le plus proche dans l'ascendance de HEAD, et non le plus haut du depot :
           # les lignes 10.11 et 12 partagent le meme espace de tags, et prendre le plus
           # haut faisait lire a chacune les versions de l'autre.
-          LAST_TAG=$(git describe --tags --abbrev=0 --match "*${TAG_SUFFIX}" 2>/dev/null \
-            || git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
+          LAST_TAG=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
           if [ -z "$LAST_TAG" ]; then
             COMMITS=$(git log --no-merges --pretty=format:"%s" | head -20)
           else
@@ -187,8 +186,7 @@ jobs:
           # Tag le plus proche dans l'ascendance de HEAD, et non le plus haut du depot :
           # les lignes 10.11 et 12 partagent le meme espace de tags, et prendre le plus
           # haut faisait lire a chacune les versions de l'autre.
-          LAST_TAG=$(git describe --tags --abbrev=0 --match "*${TAG_SUFFIX}" 2>/dev/null \
-            || git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
+          LAST_TAG=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
           if [ -z "$LAST_TAG" ]; then
             RAW=$(git log --no-merges --pretty=format:"%s" | grep -v "\[skip ci\]" | head -30)
           else

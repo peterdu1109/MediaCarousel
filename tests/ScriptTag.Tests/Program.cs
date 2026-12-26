@@ -2040,6 +2040,14 @@ catch (OperationCanceledException)
 
 Check("AFFICHE: l'annulation du client est toujours relancee", annulationRelancee);
 
+// Publication : le tag precedent se lit par son numero, jamais main-avant-fusion-2026-11-22.
+var publication = racine is null ? string.Empty
+    : File.ReadAllText(Path.Combine(racine.FullName, ".github", "workflows", "build.yml"));
+Check("PUBLICATION: le tag precedent est toujours cherche par son numero X.Y.Z",
+    System.Text.RegularExpressions.Regex.Matches(publication, @"git describe --tags --abbrev=0 --match '\[0-9\]\*\.\[0-9\]\*\.\[0-9\]\*'").Count == 3
+    && System.Text.RegularExpressions.Regex.Matches(publication, @"LAST_TAG=\$\(git describe").Count == 3
+    && !publication.Contains("--match \"*${TAG_SUFFIX}\"", StringComparison.Ordinal));
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 
