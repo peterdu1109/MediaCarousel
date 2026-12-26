@@ -112,7 +112,7 @@ Go to **Dashboard → Plugins → Media Carousel**. The page is in French or Eng
 
 Collections, exclusions, play counting and Jellyfin sections are under **Advanced settings**.
 
-The Worldwide Top uses Jellyfin's **Preferred Metadata Language**. By default, the rankings are computed at startup and every 6 hours: change this in **Dashboard → Scheduled Tasks → Recalcul des classements MediaCarousel** (the task name is in French).
+The Worldwide Top uses Jellyfin's **Preferred Metadata Language**. By default, the rankings are computed at startup and every 6 hours: change this in **Dashboard → Scheduled Tasks → Refresh MediaCarousel rankings**.
 
 API keys are free: **TMDB** on [themoviedb.org → Settings → API](https://www.themoviedb.org/settings/api), **Trakt** on [trakt.tv → Applications](https://trakt.tv/oauth/applications) (the Client ID).
 

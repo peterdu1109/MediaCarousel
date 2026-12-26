@@ -59,13 +59,13 @@ public sealed class ScriptInjectionTask : IScheduledTask
     }
 
     /// <inheritdoc />
-    public string Name => "Intégration de MediaCarousel à la page d'accueil";
+    public string Name => TaskTexts.InjectionName(_configurationManager.Configuration.UICulture);
 
     /// <inheritdoc />
     public string Key => "MediaCarousel.ScriptInjection";
 
     /// <inheritdoc />
-    public string Description => "Insère le script d'affichage des rangées Top 10 dans l'interface web de Jellyfin.";
+    public string Description => TaskTexts.InjectionDescription(_configurationManager.Configuration.UICulture);
 
     /// <inheritdoc />
     public string Category => "MediaCarousel";

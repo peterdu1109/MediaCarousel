@@ -30,7 +30,17 @@ public static class PluginDescription
     /// <returns>Le français pour toute variante du français, l'anglais pour toute autre langue.</returns>
     public static string For(string? uiCulture)
     {
+        return IsFrench(uiCulture) ? French : English;
+    }
+
+    /// <summary>
+    /// Dit si la langue du serveur est une variante du français.
+    /// </summary>
+    /// <param name="uiCulture">La langue du serveur, par exemple « fr-FR », ou <c>null</c>.</param>
+    /// <returns><see langword="true"/> pour toute variante du français.</returns>
+    public static bool IsFrench(string? uiCulture)
+    {
         var language = (uiCulture ?? string.Empty).Split('-', '_')[0];
-        return string.Equals(language, "fr", StringComparison.OrdinalIgnoreCase) ? French : English;
+        return string.Equals(language, "fr", StringComparison.OrdinalIgnoreCase);
     }
 }

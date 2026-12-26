@@ -1219,6 +1219,18 @@ Check("DESCRIPTION: l'anglais sans langue connue, ni pour un code qui commence s
     && PluginDescription.For("") == PluginDescription.English
     && PluginDescription.For("fri") == PluginDescription.English);
 
+// Taches planifiees : elles etaient en francais sur tous les serveurs (2026-12-26).
+Check("TACHES: un serveur en francais lit les noms et descriptions en francais",
+    TaskTexts.RefreshName("fr-FR") == "Recalcul des classements MediaCarousel"
+    && TaskTexts.InjectionName("fr") == "Intégration de MediaCarousel à la page d'accueil"
+    && TaskTexts.RefreshDescription("fr_BE").StartsWith("Recalcule ", StringComparison.Ordinal)
+    && TaskTexts.InjectionDescription("FR-ca").StartsWith("Insère ", StringComparison.Ordinal));
+Check("TACHES: l'anglais pour toute autre langue ou sans langue",
+    TaskTexts.RefreshName("en-US") == "Refresh MediaCarousel rankings"
+    && TaskTexts.InjectionName("de-DE") == "Add MediaCarousel to the home page"
+    && TaskTexts.RefreshDescription(null).StartsWith("Rebuilds ", StringComparison.Ordinal)
+    && TaskTexts.InjectionDescription("").StartsWith("Inserts ", StringComparison.Ordinal));
+
 // AUDIT 2026-11 : corrections relevees par l'audit de la 4.5.1.
 var bibA = Guid.NewGuid();
 var bibB = Guid.NewGuid();

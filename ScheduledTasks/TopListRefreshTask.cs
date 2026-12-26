@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using JellyfinCarouselPlugin.Services;
+using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Model.Tasks;
 
 namespace JellyfinCarouselPlugin.ScheduledTasks;
@@ -33,23 +34,27 @@ public sealed class TopListRefreshTask : IScheduledTask
 
     private readonly TopListRefreshService _refreshService;
 
+    private readonly IServerConfigurationManager _serverConfiguration;
+
     /// <summary>
     /// Initialise une nouvelle instance de la classe <see cref="TopListRefreshTask"/>.
     /// </summary>
     /// <param name="refreshService">Service de rafraîchissement.</param>
-    public TopListRefreshTask(TopListRefreshService refreshService)
+    /// <param name="serverConfiguration">Configuration du serveur, pour sa langue.</param>
+    public TopListRefreshTask(TopListRefreshService refreshService, IServerConfigurationManager serverConfiguration)
     {
         _refreshService = refreshService;
+        _serverConfiguration = serverConfiguration;
     }
 
     /// <inheritdoc />
-    public string Name => "Recalcul des classements MediaCarousel";
+    public string Name => TaskTexts.RefreshName(_serverConfiguration.Configuration.UICulture);
 
     /// <inheritdoc />
     public string Key => "MediaCarousel.TopListRefresh";
 
     /// <inheritdoc />
-    public string Description => "Recalcule le Top du serveur à partir des statistiques de lecture et récupère le Top mondial auprès de la source externe configurée.";
+    public string Description => TaskTexts.RefreshDescription(_serverConfiguration.Configuration.UICulture);
 
     /// <inheritdoc />
     public string Category => "MediaCarousel";
