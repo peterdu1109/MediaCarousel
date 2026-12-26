@@ -732,11 +732,11 @@ Check("FICHE: langue pt-BR acceptee", SeerrRules.NormalizeLanguage("pt-BR") == "
 Check("FICHE: langue avec injection refusee", SeerrRules.NormalizeLanguage("fr&x=1") is null);
 Check("FICHE: langue vide refusee", SeerrRules.NormalizeLanguage("") is null && SeerrRules.NormalizeLanguage(null) is null);
 Check("FICHE: langue en majuscules refusee", SeerrRules.NormalizeLanguage("FR") is null);
-Check("FICHE: lien Seerr d'un film", SeerrRules.PublicTitleUrl("https://seer.bmeouchi.fr/", "movie", 603) == "https://seer.bmeouchi.fr/movie/603");
-Check("FICHE: lien Seerr d'une serie", SeerrRules.PublicTitleUrl("https://seer.bmeouchi.fr", "tv", 1399) == "https://seer.bmeouchi.fr/tv/1399");
+Check("FICHE: lien Seerr d'un film", SeerrRules.PublicTitleUrl("https://seerr.example.com/", "movie", 603) == "https://seerr.example.com/movie/603");
+Check("FICHE: lien Seerr d'une serie", SeerrRules.PublicTitleUrl("https://seerr.example.com", "tv", 1399) == "https://seerr.example.com/tv/1399");
 Check("FICHE: sans adresse publique, pas de lien Seerr", SeerrRules.PublicTitleUrl("", "movie", 603) is null);
 Check("FICHE: adresse publique non http, pas de lien Seerr", SeerrRules.PublicTitleUrl("javascript:alert(1)", "movie", 603) is null);
-Check("FICHE: type inconnu, pas de lien Seerr", SeerrRules.PublicTitleUrl("https://seer.bmeouchi.fr", "person", 603) is null);
+Check("FICHE: type inconnu, pas de lien Seerr", SeerrRules.PublicTitleUrl("https://seerr.example.com", "person", 603) is null);
 Check("FICHE: lien TMDB d'un film", SeerrRules.TmdbTitleUrl("movie", 603) == "https://www.themoviedb.org/movie/603");
 Check("FICHE: identifiant invalide, pas de lien TMDB", SeerrRules.TmdbTitleUrl("tv", 0) is null);
 
