@@ -60,6 +60,7 @@ Media Carousel adds ranked rows under your libraries, like on streaming platform
 > [!IMPORTANT]
 > **Requirements:**
 > * Jellyfin **12.x**
+> * Optional: the **File Transformation** plugin (needed if Jellyfin cannot edit its web page) and **Playback Reporting** (the server Top is then ranked from real playback)
 >
 > On Jellyfin 10.11 (10.11.11 or later), Media Carousel stays at version 3.15.1 and is no longer updated.
 >
@@ -196,6 +197,7 @@ Media Carousel ajoute sous tes bibliothèques des rangées classées, comme sur 
 > [!IMPORTANT]
 > **Prérequis :**
 > * Jellyfin **12.x**
+> * Facultatif : le plugin **File Transformation** (nécessaire si Jellyfin ne peut pas modifier sa page web) et **Playback Reporting** (le Top du serveur est alors classé d'après les vraies lectures)
 >
 > Sur Jellyfin 10.11 (10.11.11 au minimum), Media Carousel reste à la version 3.15.1 et n'est plus mis à jour.
 >
