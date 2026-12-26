@@ -114,7 +114,8 @@ public sealed class LibraryTitleIndex
 
     /// <summary>
     /// Recherche l'élément local correspondant à un titre externe.
-    /// L'identifiant TMDB prime, puis l'identifiant IMDb, puis le couple titre normalisé + année.
+    /// L'identifiant TMDB prime, puis l'identifiant IMDb, puis le couple titre normalisé + année,
+    /// réservé aux éléments sans identifiant TMDB.
     /// </summary>
     /// <param name="title">Titre externe.</param>
     /// <param name="itemId">Identifiant local trouvé.</param>
@@ -162,7 +163,9 @@ public sealed class LibraryTitleIndex
             _byImdb.TryAdd(imdbId, item.Id);
         }
 
-        if (item.ProductionYear.HasValue && !string.IsNullOrEmpty(item.Name))
+        // Un élément numéroté par TMDB n'est pas rapproché par son nom : sous un autre numéro,
+        // c'est une autre œuvre (un remake ou un homonyme de la même année).
+        if (string.IsNullOrEmpty(tmdbId) && item.ProductionYear.HasValue && !string.IsNullOrEmpty(item.Name))
         {
             _byNameYear.TryAdd(BuildNameKey(item.Name, item.ProductionYear.Value, isMovie), item.Id);
         }

@@ -182,12 +182,13 @@ public class PosterController : ControllerBase
             var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
             return bytes.Length is > 0 and <= MaxBytes ? bytes : null;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
         catch (Exception ex)
         {
+            // Un délai dépassé du téléchargement arrive ici aussi.
             // Une affiche manquante n'est pas une panne : la vignette retombe sur le titre.
             _logger.LogDebug(ex, "Échec du téléchargement de l'affiche {FileName}.", fileName);
             return null;

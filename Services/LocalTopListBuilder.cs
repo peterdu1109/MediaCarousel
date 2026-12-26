@@ -150,6 +150,8 @@ public sealed class LocalTopListBuilder
         // Agrégats par titre. Pour un épisode, le score est reporté sur sa série.
         var accumulator = new TopListAccumulator(playCap);
         var usersCounted = 0;
+        var reads = 0;
+        var failedReads = 0;
         var libraries = LibraryFilter.AllowedLibraryIds(_libraryManager, excludedLibraries);
 
         foreach (var user in _userManager.GetUsers())
@@ -169,7 +171,8 @@ public sealed class LocalTopListBuilder
             // jamais le classement, et les séries écrasaient structurellement les films.
             foreach (var itemType in itemTypes)
             {
-                AccumulateForUser(
+                reads++;
+                if (!AccumulateForUser(
                     user,
                     new[] { itemType },
                     candidates,
@@ -178,8 +181,18 @@ public sealed class LocalTopListBuilder
                     excludedLibraries,
                     config.ExcludeChannelContent,
                     accumulator,
-                    seriesCache);
+                    seriesCache))
+                {
+                    failedReads++;
+                }
             }
+        }
+
+        // Aucune lecture n'a abouti : lever garde le classement précédent, et sa collection, au
+        // lieu d'en publier un vide.
+        if (reads > 0 && failedReads == reads)
+        {
+            throw new InvalidOperationException("Lecture des statistiques en échec pour tous les comptes.");
         }
 
         var entries = accumulator.Rank(size)
@@ -207,7 +220,8 @@ public sealed class LocalTopListBuilder
     /// <summary>
     /// Extrait les meilleurs candidats d'un utilisateur et les verse dans les agrégats.
     /// </summary>
-    private void AccumulateForUser(
+    /// <returns><c>false</c> si la lecture a échoué.</returns>
+    private bool AccumulateForUser(
         User user,
         BaseItemKind[] itemTypes,
         int candidates,
@@ -220,7 +234,7 @@ public sealed class LocalTopListBuilder
     {
         if (libraries.Length == 0)
         {
-            return;
+            return true;
         }
 
         // Le tri et la limite sont délégués à SQL ; seuls les meilleurs candidats remontent en mémoire.
@@ -261,7 +275,7 @@ public sealed class LocalTopListBuilder
             // Un utilisateur en erreur ne doit pas invalider tout le classement.
             _health.RecordFailure("Top du serveur", ex);
             _logger.LogError(ex, "Échec de la lecture des statistiques de l'utilisateur {UserId}.", user.Id);
-            return;
+            return false;
         }
 
         foreach (var item in items)
@@ -303,6 +317,8 @@ public sealed class LocalTopListBuilder
                     ? PlaybackDate.AsUtc(userData.LastPlayedDate.Value)
                     : (DateTime?)null));
         }
+
+        return true;
     }
 
     /// <summary>

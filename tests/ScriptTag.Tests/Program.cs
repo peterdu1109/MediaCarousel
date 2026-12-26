@@ -7,9 +7,11 @@ using JellyfinCarouselPlugin.Providers;
 using JellyfinCarouselPlugin.Services;
 using System.Reflection;
 using Jellyfin.Database.Implementations.Entities;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging.Abstractions;
 
 // Vérifie l'insertion de la balise script dans index.html : idempotence, migration depuis
@@ -1933,6 +1935,111 @@ Check("C5: « Recalculer maintenant » reste refuse (409) seulement quand un rec
     CodeSansCommentaires(Path.Combine("Api", "TopListsController.cs")).Contains("_refreshService.IsRefreshing", StringComparison.Ordinal)
     && !CodeSansCommentaires(Path.Combine("Api", "TopListsController.cs")).Contains("_health", StringComparison.Ordinal));
 
+// Top du serveur : une lecture en echec pour TOUS les comptes ne publie pas une liste vide.
+var compteA = new User("a", "auth", "reset");
+var compteB = new User("b", "auth", "reset");
+var deuxComptes = Faux.Creer<IUserManager>((methode, _) => methode == "GetUsers"
+    ? new[] { compteA, compteB }
+    : throw new NotSupportedException(methode));
+var sansPlayback = Faux.Creer<IApplicationPaths>((methode, _) => methode == "get_DataPath"
+    ? Path.Combine(Path.GetTempPath(), "mc-sans-playback-" + Guid.NewGuid().ToString("N"))
+    : throw new NotSupportedException(methode));
+LocalTopListBuilder TopServeur(Func<User, bool> enPanne) => new(
+    Faux.Creer<ILibraryManager>((methode, arguments) => methode switch
+    {
+        "GetItemList" => arguments[0] is InternalItemsQuery { User: { } qui } && enPanne(qui)
+            ? throw new InvalidOperationException("base indisponible")
+            : new List<BaseItem>(),
+        "GetUserRootFolder" => new FauxRacine(),
+        _ => throw new NotSupportedException(methode)
+    }),
+    deuxComptes,
+    Faux.Creer<IUserDataManager>((methode, _) => throw new NotSupportedException(methode)),
+    new PlaybackReportingReader(sansPlayback, NullLogger<PlaybackReportingReader>.Instance),
+    new ActivityStats(),
+    new RefreshHealth(),
+    NullLogger<LocalTopListBuilder>.Instance);
+bool Refuse(Action calcul)
+{
+    try
+    {
+        calcul();
+        return false;
+    }
+    catch (InvalidOperationException)
+    {
+        return true;
+    }
+}
+
+Check("TOP SERVEUR: lecture en echec pour tous les comptes : erreur, aucune liste vide publiee",
+    Refuse(() => TopServeur(_ => true).Build(new PluginConfiguration(), CancellationToken.None)));
+Check("TOP DE TOUJOURS: lecture en echec pour tous les comptes : erreur aussi",
+    Refuse(() => TopServeur(_ => true).Build(new PluginConfiguration(), TopListKind.LocalAllTime, 0, 10, CancellationToken.None)));
+Check("TOP SERVEUR: un seul compte en echec n'empeche pas le calcul",
+    !Refuse(() => TopServeur(u => u == compteA).Build(new PluginConfiguration(), CancellationToken.None)));
+
+// Rapprochement : le repli titre + annee ne vaut que pour un element local sans numero TMDB.
+Movie FilmIndexe(string nom, int annee, string? tmdb = null, string? imdb = null)
+{
+    var film = new Movie { Id = Guid.NewGuid(), Name = nom, ProductionYear = annee };
+    if (tmdb is not null)
+    {
+        film.SetProviderId(MetadataProvider.Tmdb, tmdb);
+    }
+
+    if (imdb is not null)
+    {
+        film.SetProviderId(MetadataProvider.Imdb, imdb);
+    }
+
+    return film;
+}
+
+var filmDune = FilmIndexe("Dune", 2021, tmdb: "1", imdb: "tt1");
+var filmHeat = FilmIndexe("Heat", 1995);
+var indexTitres = LibraryTitleIndex.Build(Faux.Creer<ILibraryManager>((methode, _) => methode == "GetItemList"
+    ? new List<BaseItem> { filmDune, filmHeat }
+    : throw new NotSupportedException(methode)));
+TrendingTitle Externe(string nom, int annee, string tmdb, string? imdb = null) => new(1, nom, annee, tmdb, imdb, true, 0, null);
+Check("RAPPROCHEMENT: meme titre et annee mais numero TMDB different : absent",
+    !indexTitres.TryResolve(Externe("Dune", 2021, "999"), out _));
+Check("RAPPROCHEMENT: le numero IMDb rapproche toujours",
+    indexTitres.TryResolve(Externe("Dune", 2021, "999", "tt1"), out var parImdb) && parImdb == filmDune.Id);
+Check("RAPPROCHEMENT: un element sans numero TMDB se rapproche par titre et annee",
+    indexTitres.TryResolve(Externe("Heat", 1995, "5"), out var parTitre) && parTitre == filmHeat.Id);
+
+// Relais d'affiches : un delai depasse du telechargement n'est pas une annulation du client.
+var afficheDelai = new TopListEntry { Rank = 1, Name = "lent", PosterUrl = "https://image.tmdb.org/t/p/w342/lent.jpg" };
+var magasin = Faux.Creer<ITopListStore>((_, arguments) =>
+    new TopListSnapshot((TopListKind)arguments[0]!, "Tmdb", new[] { afficheDelai }));
+var relais = new PosterController(new FauxHttpLent(), magasin, NullLogger<PosterController>.Instance);
+object? reponseDelai = null;
+try
+{
+    reponseDelai = await relais.GetPoster("lent.jpg", CancellationToken.None);
+    reponseDelai = ((Microsoft.AspNetCore.Mvc.ActionResult)reponseDelai).GetType().Name;
+}
+catch (OperationCanceledException)
+{
+    reponseDelai = "annulation relancee";
+}
+
+Check("AFFICHE: un delai depasse rend « introuvable »", Equals(reponseDelai, "NotFoundResult"));
+using var parti = new CancellationTokenSource();
+parti.Cancel();
+var annulationRelancee = false;
+try
+{
+    await relais.GetPoster("lent.jpg", parti.Token);
+}
+catch (OperationCanceledException)
+{
+    annulationRelancee = true;
+}
+
+Check("AFFICHE: l'annulation du client est toujours relancee", annulationRelancee);
+
 Console.WriteLine(failed == 0 ? "\nTous les tests passent." : $"\n{failed} echec(s).");
 return failed;
 
@@ -1973,6 +2080,17 @@ public sealed class FauxHttp(Func<string, string> reponse) : HttpMessageHandler,
     /// <inheritdoc />
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         => Task.FromResult(new HttpResponseMessage { Content = new StringContent(reponse(request.RequestUri!.ToString())) });
+}
+
+/// <summary>Source qui ne repond pas a temps : HttpClient leve alors une TaskCanceledException.</summary>
+public sealed class FauxHttpLent : HttpMessageHandler, IHttpClientFactory
+{
+    /// <inheritdoc />
+    public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+    /// <inheritdoc />
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => Task.FromException<HttpResponseMessage>(new TaskCanceledException("delai depasse"));
 }
 
 /// <summary>Interface du serveur simulee : seules les methodes attendues repondent.</summary>

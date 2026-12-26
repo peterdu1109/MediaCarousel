@@ -15,6 +15,10 @@
     <!-- Pour les quelques classes qui parlent au serveur (source TMDB, rangees de la
          bibliotheque) : leurs interfaces sont simulees dans Program.cs. Meme version que le plugin. -->
     <PackageReference Include="Jellyfin.Controller" Version="12.0.0" />
+    <!-- Pour compiler la lecture de Playback Reporting, qu'emploie le Top du serveur. -->
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.10" />
+    <!-- Pour compiler le relais d'affiches, un controleur. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
@@ -72,6 +76,12 @@
     <Compile Include="../../Models/CatalogEntry.cs" />
     <Compile Include="../../Models/CatalogKind.cs" />
     <Compile Include="../../Models/CatalogSnapshot.cs" />
+    <Compile Include="../../Services/LocalTopListBuilder.cs" />
+    <Compile Include="../../Services/PlaybackReportingReader.cs" />
+    <Compile Include="../../Services/ActivityStats.cs" />
+    <Compile Include="../../Services/LibraryTitleIndex.cs" />
+    <Compile Include="../../Services/ITopListStore.cs" />
+    <Compile Include="../../Api/PosterController.cs" />
   </ItemGroup>
 
 </Project>
