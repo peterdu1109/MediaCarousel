@@ -4343,6 +4343,137 @@ for (const [nom, tv, motion] of [['tv', true, 'no-preference'], ['bureau', false
   await p.close();
 }
 
+// REVUE 4.11.2. Chaque scenario a ete vu echouer avant son correctif.
+const revue = [];
+const noterRevue = (...mesure) => revue.push(mesure);
+const demandesEnvoyees = (p) => p.evaluate(() => window.__appels
+  .filter(a => a.route === 'MediaCarousel/Seerr/Request').map(a => a.corps));
+
+// Serveur au detail illisible : pas de profils ni de dossiers. La demande ne doit pas partir sans lui.
+for (const tmdb of ['27205', '66732']) {
+  const p = await pageSeerr({ __avance: true });
+  await p.waitForFunction(etatSeerr(tmdb, 'request'));
+  await p.evaluate(() => {
+    const vrai = window.ApiClient.ajax;
+    window.ApiClient.ajax = (req) => req.url.indexOf('MediaCarousel/Seerr/Options') === 0
+      ? Promise.resolve({ Servers: [
+        { Id: 0, Name: 'Illisible', Is4k: false, IsDefault: true, ActiveProfileId: 4, ActiveDirectory: '/a', Profiles: [], RootFolders: [] },
+        { Id: 1, Name: 'Secours', Is4k: false, IsDefault: false, ActiveProfileId: 9, ActiveDirectory: '/b',
+          Profiles: [{ Id: 9, Name: 'HD' }], RootFolders: [{ Path: '/b', FreeSpace: null }] }
+      ] })
+      : vrai(req);
+  });
+  await p.click('.mc-seerr[data-tmdb="' + tmdb + '"]');
+  await p.waitForSelector('.mc-seerr-advanced:not([hidden])');
+  if (tmdb === '66732') { await p.waitForSelector('.mc-seerr-pick'); }
+  await p.waitForTimeout(150);
+  const lire = () => p.evaluate(() => {
+    const send = document.querySelector('.mc-seerr-send');
+    const pick = document.querySelector('.mc-seerr-pick:not([disabled])');
+    if (pick && !pick.checked) { pick.click(); }
+    return { grise: send.getAttribute('aria-disabled') === 'true' || send.disabled,
+      message: document.querySelector('.mc-seerr-message').textContent };
+  });
+  const bloque = await lire();
+  await p.evaluate(() => document.querySelector('.mc-seerr-send').click());
+  await p.waitForTimeout(300);
+  bloque.demandes = await demandesEnvoyees(p);
+  const genre = tmdb === '66732' ? 'serie' : 'film';
+  noterRevue('REVUE 2: ' + genre + ', serveur illisible : « Demander » grise, message pour ce serveur, rien ne part',
+    bloque.grise && /Illisible/.test(bloque.message) && bloque.demandes.length === 0, bloque);
+  if (await p.$('.mc-seerr-server')) {
+    await p.selectOption('.mc-seerr-server', '1');
+    const repris = await lire();
+    await p.evaluate(() => document.querySelector('.mc-seerr-send').click());
+    await p.waitForTimeout(300);
+    repris.demandes = await demandesEnvoyees(p);
+    noterRevue('REVUE 2: ' + genre + ', un serveur lisible choisi : la demande part avec lui',
+      !repris.grise && repris.message === '' && repris.demandes.length === 1 && repris.demandes[0].ServerId === 1, repris);
+  }
+  await p.close();
+}
+
+// Une reponse d'etat partie avant une demande reussie ne ramene pas « Demander ».
+{
+  const p = await pageSeerr();
+  await p.waitForFunction(etatSeerr('27205', 'request'));
+  const relire = async (lenteur) => {
+    await p.evaluate((l) => { window.__lenteur = l; document.querySelectorAll('.mc-row').forEach(r => r.remove()); }, lenteur);
+    await p.waitForSelector('.mc-seerr[data-tmdb="27205"]', { state: 'attached' });
+  };
+  const etat = () => p.evaluate(() => document.querySelector('.mc-seerr[data-tmdb="27205"]').getAttribute('data-state'));
+  await relire(1200);
+  await p.evaluate(() => document.querySelector('.mc-seerr[data-tmdb="27205"]').click());
+  await p.waitForTimeout(400);
+  const demandee = await etat();
+  await p.waitForTimeout(1300);
+  const apresReponse = await etat();
+  noterRevue('REVUE 3: la reponse d etat partie avant la demande est ignoree pour ce titre',
+    demandee === 'requested' && apresReponse === 'requested', { demandee, apresReponse });
+  await p.evaluate(() => { window.__etats['movie:27205'] = 'pending'; });
+  await relire(0);
+  await p.waitForTimeout(400);
+  const relue = await etat();
+  noterRevue('REVUE 3: une reponse partie apres la demande reste prise en compte', relue === 'pending', relue);
+  await p.close();
+}
+
+// OK maintenu sur un bouton qui ferme « Mes rangees » : la repetition tombe sur ce qui a ouvert le panneau.
+for (const [nom, bouton, tv] of [['Fermer', '.mc-prefs-close', true], ['Enregistrer', '.mc-prefs-save', true],
+  ['Confirmer', '.mc-prefs-reset', true], ['Fermer (clavier)', '.mc-prefs-close', false]]) {
+  const ouvreur = tv ? '.mc-prefs-tile' : '.mc-prefs-open';
+  const p = await pageStub({ __allowPrefs: true }, { tv, pret: ouvreur });
+  const panneaux = () => p.evaluate(() => document.querySelectorAll('.mc-prefs-backdrop').length);
+  await p.focus(ouvreur);
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.mc-prefs');
+  await p.waitForTimeout(700);
+  await p.focus(bouton);
+  if (nom === 'Confirmer') {
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(600);
+  }
+  await p.keyboard.down('Enter');
+  await p.waitForTimeout(1200);
+  const ferme = { panneaux: await panneaux(), focus: await p.evaluate(() => document.activeElement.className) };
+  await p.keyboard.down('Enter');
+  await p.waitForTimeout(200);
+  const maintenu = await panneaux();
+  await p.keyboard.up('Enter');
+  await p.waitForTimeout(600);
+  await p.focus(ouvreur);
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(300);
+  const rouvert = await panneaux();
+  noterRevue('REVUE 4: ' + nom + ' : OK maintenu ne rouvre pas le panneau, un nouvel appui le rouvre',
+    ferme.panneaux === 0 && maintenu === 0 && rouvert === 1, { ferme, maintenu, rouvert });
+  await p.close();
+}
+
+// Demandes non partielles et seuls les speciaux restent : rien a cocher, rien a demander.
+{
+  const p = await pageSeerr();
+  await p.waitForFunction(etatSeerr('66732', 'request'));
+  await p.evaluate(() => {
+    const vrai = window.ApiClient.ajax;
+    window.ApiClient.ajax = (req) => req.url.indexOf('MediaCarousel/Seerr/Seasons') === 0
+      ? Promise.resolve({ PartialRequests: false, Seasons: [
+        { Number: 0, Name: null, Year: '2016', Episodes: 3, State: 'not-requested', Requestable: true },
+        { Number: 1, Name: null, Year: '2016', Episodes: 8, State: 'available', Requestable: false }
+      ] })
+      : vrai(req);
+  });
+  await p.click('.mc-seerr[data-tmdb="66732"]');
+  await p.waitForSelector('.mc-seerr-pick');
+  const speciaux = await p.evaluate(() => ({
+    grise: document.querySelector('.mc-seerr-send').disabled,
+    note: Array.from(document.querySelectorAll('.mc-seerr-seasons .mc-seerr-note')).map(n => n.textContent).join(' | ')
+  }));
+  noterRevue('REVUE 8a: rien de cochable : « Demander » desactive, et la fenetre le dit',
+    speciaux.grise && speciaux.note === 'Il n’y a rien à demander.', speciaux);
+  await p.close();
+}
+
 await browser.close();
 
 let failed = 0;
@@ -5144,6 +5275,7 @@ check('LOT B 31: telephone, Mes rangees : aucun nom tronque, boutons dans le pan
 lotEResultats.forEach((mesure) => check(...mesure));
 lotFResultats.forEach((mesure) => check(...mesure));
 correctifs.forEach((mesure) => check(...mesure));
+revue.forEach((mesure) => check(...mesure));
 check('TV: la bande glisse vers sa position au lieu d y sauter, sans accroche, et le dernier appel l emporte',
   glissements.tv.aussitot === 0 && glissements.tv.fin === 400 && glissements.tv.apresDeux === 300 && glissements.tv.accroche === 'none', glissements.tv);
 check('Ordinateur: le defilement de la bande reste celui du navigateur',

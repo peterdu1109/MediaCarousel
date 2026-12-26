@@ -65,6 +65,9 @@
     var seerrEnabled = false;
     var seerrAdvanced = false;
     var seerrStates = {};
+    // Demandes réussies, comptées : un état parti avant l'une d'elles ne la défait pas.
+    var seerrRequestCount = 0;
+    var seerrRequestedAt = {};
     var rendering = false;
     var scheduled = null;
     // Rendus d'affilée qui n'ont posé aucune rangée, et heure avant laquelle ne pas en
@@ -1449,6 +1452,8 @@
             'seasons.all': 'Sélectionner toutes les saisons',
             'seasons.episodes': '{0} ép.',
             'seasons.none': 'Toutes les saisons sont déjà demandées ou disponibles.',
+            'seasons.nothing': 'Il n’y a rien à demander.',
+            'server.unreadable': 'Profils ou dossiers de « {0} » indisponibles : aucune demande possible sur ce serveur.',
             'seasons.pick': 'Sélectionne au moins une saison',
             'advanced': 'Options avancées',
             'field.server': 'Serveur de destination',
@@ -1567,6 +1572,8 @@
             'seasons.all': 'Select all seasons',
             'seasons.episodes': '{0} ep.',
             'seasons.none': 'All seasons are already requested or available.',
+            'seasons.nothing': 'There is nothing to request.',
+            'server.unreadable': 'Profiles or folders of “{0}” are unavailable: nothing can be requested on this server.',
             'seasons.pick': 'Please select at least one season',
             'advanced': 'Advanced options',
             'field.server': 'Destination server',
@@ -1844,6 +1851,12 @@
             batches.push(items.slice(i, i + SEERR_BATCH));
         }
 
+        var since = seerrRequestCount;
+        // Une réponse partie avant une demande réussie est plus ancienne qu'elle pour ce titre.
+        var outdated = function (key) {
+            return seerrRequestedAt[key] > since;
+        };
+
         return Promise.all(batches.map(function (batch) {
             return seerrPost('Status', batch).then(function (answers) {
                 var fresh = {};
@@ -1857,6 +1870,10 @@
                 batch.forEach(function (item) {
                     var key = seerrKey(item.MediaType, item.TmdbId);
 
+                    if (outdated(key)) {
+                        return;
+                    }
+
                     if (fresh[key]) {
                         seerrStates[key] = fresh[key];
                     } else {
@@ -1865,7 +1882,11 @@
                 });
             }, function () {
                 batch.forEach(function (item) {
-                    delete seerrStates[seerrKey(item.MediaType, item.TmdbId)];
+                    var key = seerrKey(item.MediaType, item.TmdbId);
+
+                    if (!outdated(key)) {
+                        delete seerrStates[key];
+                    }
                 });
             });
         })).then(function () {
@@ -1876,6 +1897,15 @@
                 }
             });
         });
+    }
+
+    /** Retient l'état rendu par une demande réussie, et l'affiche sur le bouton. */
+    function noteRequested(button, key, answer) {
+        var state = answer && answer.State;
+
+        seerrStates[key] = has(SEERR_STATES, state) ? state : 'requested';
+        seerrRequestedAt[key] = ++seerrRequestCount;
+        applySeerrState(button, seerrStates[key]);
     }
 
     /**
@@ -1931,10 +1961,7 @@
         applySeerrState(button, 'sending');
 
         return seerrPost('Request', { MediaType: 'movie', TmdbId: tmdbId }).then(function (answer) {
-            var state = answer && answer.State;
-
-            seerrStates[key] = has(SEERR_STATES, state) ? state : 'requested';
-            applySeerrState(button, seerrStates[key]);
+            noteRequested(button, key, answer);
         }, function (response) {
             return seerrFailure(response).then(function (failure) {
                 showSeerrFailure(button, failure);
@@ -2404,6 +2431,8 @@
         var list = backdrop.querySelector('.mc-seerr-seasons');
         var send = backdrop.querySelector('.mc-seerr-send');
         var requestable = seasons.filter(function (season) { return season.Requestable; });
+        // Sans demandes partielles, les spéciaux ne partent pas : seuls, ils ne laissent rien à demander.
+        var sendable = requestable.filter(function (season) { return partial || season.Number > 0; });
         var html = '';
 
         if (partial && requestable.length) {
@@ -2438,19 +2467,21 @@
 
         if (!seasons.length) {
             html = '<p class="mc-seerr-note mc-seerr-note-error">' + t('seasons.failed') + '</p>';
-        } else if (!requestable.length) {
-            html += '<p class="mc-seerr-note">' + t('seasons.none') + '</p>';
+        } else if (!sendable.length) {
+            html += '<p class="mc-seerr-note">' + t(requestable.length ? 'seasons.nothing' : 'seasons.none') + '</p>';
         }
 
         list.removeAttribute('aria-busy');
         list.innerHTML = html;
-        send.disabled = !requestable.length;
+        send.disabled = !sendable.length;
     }
 
     function loadAdvanced(backdrop, mediaType) {
         // `aria-disabled` : la télécommande peut rester sur « Demander » pendant le chargement.
         function ready() {
-            backdrop.querySelector('.mc-seerr-send').removeAttribute('aria-disabled');
+            if (!backdrop.mcNoServer) {
+                backdrop.querySelector('.mc-seerr-send').removeAttribute('aria-disabled');
+            }
         }
 
         return seerrPost('Options', { MediaType: mediaType }).then(function (options) {
@@ -2509,6 +2540,25 @@
             return '<option value="' + escapeHtml(folder.Path) + '"'
                 + (folder.Path === server.ActiveDirectory ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
         }).join('');
+
+        // Détail illisible : sans profil ni dossier, la demande partirait sans ce serveur, donc vers
+        // un autre. « Demander » reste grisé tant qu'il est choisi.
+        var blocked = !!server && !(profiles.length && folders.length);
+        var send = backdrop.querySelector('.mc-seerr-send');
+        var message = backdrop.querySelector('.mc-seerr-message');
+
+        if (blocked) {
+            send.setAttribute('aria-disabled', 'true');
+            message.textContent = t('server.unreadable', [server.Name]);
+        } else if (backdrop.mcNoServer) {
+            if (!backdrop.mcSending) {
+                send.removeAttribute('aria-disabled');
+            }
+
+            message.textContent = '';
+        }
+
+        backdrop.mcNoServer = blocked;
     }
 
     /** Serveur, profil et dossier choisis, ou rien si la section n'a pas pu se remplir. */
@@ -2851,12 +2901,10 @@
         // n'avait plus de sélection à la télécommande pendant l'envoi.
         send.setAttribute('aria-disabled', 'true');
         send.textContent = t('sending');
+        backdrop.mcSending = true;
 
         seerrPost('Request', body).then(function (answer) {
-            var state = answer && answer.State;
-
-            seerrStates[key] = has(SEERR_STATES, state) ? state : 'requested';
-            applySeerrState(button, seerrStates[key]);
+            noteRequested(button, key, answer);
 
             // La fenêtre d'un autre titre a pu s'ouvrir pendant l'envoi : celle-ci seule se ferme.
             if (backdrop.parentNode) {
@@ -2889,7 +2937,12 @@
                     showToast(t(spec.hint));
                 }
 
-                send.removeAttribute('aria-disabled');
+                backdrop.mcSending = false;
+
+                if (!backdrop.mcNoServer) {
+                    send.removeAttribute('aria-disabled');
+                }
+
                 send.textContent = t('dialog.send');
                 revealMessage(backdrop);
             });
@@ -5252,9 +5305,7 @@
         button.title = t('prefs.open');
         button.setAttribute('aria-label', t('prefs.open'));
         button.innerHTML = TUNE_ICON + '<span>' + t('prefs.openShort') + '</span>';
-        button.addEventListener('click', function () {
-            openPreferences(opts);
-        });
+        wirePreferencesOpener(button, opts);
 
         header.appendChild(button);
 
@@ -5272,6 +5323,21 @@
         }
     }
 
+    /**
+     * Bouton qui ouvre « Mes rangées ». Fermer, Enregistrer et Confirmer lui rendent le focus :
+     * la suite d'un OK maintenu y arrivait alors et rouvrait le panneau.
+     */
+    function wirePreferencesOpener(button, opts) {
+        button.addEventListener('click', function () {
+            openPreferences(opts);
+        });
+        button.addEventListener('keydown', function (event) {
+            if (event.keyCode === 13 && isRepeatedEnter(event)) {
+                event.preventDefault();
+            }
+        });
+    }
+
     /** Tuile « Personnaliser mes rangées » au bout d'une bande, pour la télécommande. */
     function attachPreferencesTile(strip, opts) {
         if (strip.querySelector('.mc-prefs-tile')) {
@@ -5283,9 +5349,7 @@
         tile.className = 'mc-prefs-tile';
         tile.innerHTML = '<span class="mc-prefs-tile-icon" aria-hidden="true">' + TUNE_ICON + '</span>'
             + '<span class="mc-prefs-tile-label">' + t('prefs.open') + '</span>';
-        tile.addEventListener('click', function () {
-            openPreferences(opts);
-        });
+        wirePreferencesOpener(tile, opts);
 
         strip.appendChild(tile);
     }
