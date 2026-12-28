@@ -939,6 +939,7 @@
                verrouillée reste lisible (le contraste à .6 tombait vers 3:1). */
             '.layout-tv .mc-seerr-season-year,.layout-tv .mc-seerr-season-episodes,',
             '.layout-tv .mc-seerr-season-state,.layout-tv .mc-seerr-link,.layout-tv .mc-seerr-foot button{font-size:1rem;}',
+            '.layout-tv .mc-seerr-dialog .mc-seerr-message,.layout-tv .mc-seerr-dialog .mc-seerr-note{font-size:1rem;}',
             '.layout-tv .mc-seerr-season.mc-seerr-season-locked{opacity:.8;}',
             /* « Mes rangées » aussi : aide, sous-titres, mention sous une rangée et pied à 1rem. */
             '.layout-tv .mc-prefs .mc-prefs-hint,.layout-tv .mc-prefs h3,.layout-tv .mc-prefs .mc-prefs-empty,',
@@ -953,6 +954,7 @@
             '.mc-seerr-choice{position:relative;box-sizing:border-box;width:100%;padding:12px 40px 12px 16px;',
             'text-align:left;font:inherit;color:#e2e8f0;background:#0f172a;border:1px solid rgba(71,85,105,.8);',
             'border-radius:8px;cursor:pointer;}',
+            '.mc-seerr-choice[disabled]{opacity:.6;cursor:default;}',
             '.mc-seerr-choice::after{content:"";position:absolute;right:16px;top:50%;margin-top:-3px;',
             'border:6px solid transparent;border-top-color:#94a3b8;border-bottom:0;}',
             '.mc-seerr-choices{margin-top:4px;max-height:40vh;overflow-y:auto;background:#0f172a;',
@@ -2368,7 +2370,7 @@
     /** Premier contrôle visible et actif de la fenêtre, pour le clavier et la télécommande. */
     function focusFirst(backdrop) {
         var candidates = backdrop.querySelectorAll('.mc-seerr-overview[tabindex], .mc-seerr-body input:not([disabled]),'
-            + ' .mc-seerr-body select, .mc-seerr-body .mc-seerr-choice, .mc-seerr-link, .mc-seerr-send:not([disabled]), .mc-seerr-cancel');
+            + ' .mc-seerr-body select, .mc-seerr-body .mc-seerr-choice:not([disabled]), .mc-seerr-link, .mc-seerr-send:not([disabled]), .mc-seerr-cancel');
 
         for (var i = 0; i < candidates.length; i++) {
             if (candidates[i].offsetParent !== null) {
@@ -2737,7 +2739,9 @@
         function sync() {
             var current = select.options[select.selectedIndex];
 
-            button.textContent = current ? current.text : '';
+            // Serveur sans profils ou sans dossiers : un bouton vide ne doit pas être sélectionnable.
+            button.textContent = current ? current.text : '—';
+            button.disabled = !current;
             button.setAttribute('aria-label', (title ? title.textContent + ' : ' : '') + button.textContent);
         }
 
@@ -3018,16 +3022,18 @@
         }
     }
 
-    // Dernier Entrée vu : sa cible, son heure, et le verdict rendu pour CET évènement (voir isRepeatedEnter).
-    var lastEnter = { event: null, target: null, at: 0, repeated: false };
+    // Dernier Entrée vu : son heure, s'il a été relâché depuis, et le verdict rendu pour CET évènement.
+    var lastEnter = { event: null, at: 0, released: true, repeated: false };
 
     /**
      * Vrai si cet Entrée n'est que la suite d'un OK maintenu. Mesuré sur une Freebox Pop (WebView
      * Android 156, `input keyevent --longpress KEYCODE_DPAD_CENTER`) : le maintien envoie DEUX keydown
-     * Entrée dont aucun n'a `repeat` à vrai. `event.repeat` ne suffit donc pas : est aussi répété
-     * un Entrée reçu moins de ENTER_REPEAT_MS après un autre sur la MÊME cible. Le verdict est
-     * mémorisé par évènement, pour que plusieurs écouteurs (fenêtre, case) en rendent le même ;
-     * l'heure se met à jour même quand l'Entrée est ignoré, si bien qu'un maintien long reste ignoré.
+     * Entrée dont aucun n'a `repeat` à vrai, le second sur la tuile « Mes rangées » quand le premier
+     * a fermé le panneau, puis UN SEUL keyup. `event.repeat` ne suffit donc pas : est aussi répété, quelle
+     * que soit sa cible, un Entrée reçu sans keyup depuis le précédent et à moins de ENTER_REPEAT_MS
+     * (ce délai couvre un keyup perdu). Le verdict est mémorisé par évènement, pour que plusieurs écouteurs
+     * (fenêtre, case) en rendent le même ; l'heure se met à jour même quand l'Entrée est ignoré, si bien
+     * qu'un maintien long reste ignoré.
      */
     function isRepeatedEnter(event) {
         if (lastEnter.event === event) {
@@ -3037,11 +3043,18 @@
         var now = Date.now();
         var gap = now - lastEnter.at;
         var repeated = !!event.repeat
-            || (lastEnter.target === event.target && gap >= 0 && gap < ENTER_REPEAT_MS);
+            || (!lastEnter.released && gap >= 0 && gap < ENTER_REPEAT_MS);
 
-        lastEnter = { event: event, target: event.target, at: now, repeated: repeated };
+        lastEnter = { event: event, at: now, released: false, repeated: repeated };
 
         return repeated;
+    }
+
+    /** La touche OK est relâchée : le prochain Entrée est un nouvel appui (voir isRepeatedEnter). */
+    function releaseEnter(event) {
+        if (event.keyCode === 13) {
+            lastEnter.released = true;
+        }
     }
 
     /**
@@ -5611,6 +5624,9 @@
                 event.target.classList.add('mc-entered');
             }
         });
+
+        // En capture sur la fenêtre : aucun écouteur de la page ne peut le retenir avant.
+        window.addEventListener('keyup', releaseEnter, true);
 
         window.addEventListener('hashchange', onNavigation);
         document.addEventListener('viewshow', onNavigation);

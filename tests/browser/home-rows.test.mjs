@@ -4474,6 +4474,118 @@ for (const [nom, bouton, tv] of [['Fermer', '.mc-prefs-close', true], ['Enregist
   await p.close();
 }
 
+// OK maintenu mesure sur la Freebox : DEUX keydown Entree sans `repeat`, au meme instant et sur deux
+// cibles, puis UN SEUL keyup. Envoyes par le protocole du navigateur : un evenement fabrique ne clique pas.
+const entreeBas = (cdp) => cdp.send('Input.dispatchKeyEvent',
+  { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', autoRepeat: false });
+const entreeHaut = (cdp) => cdp.send('Input.dispatchKeyEvent',
+  { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+for (const [nom, bouton, tv, ecart] of [['Fermer', '.mc-prefs-close', true, 0],
+  ['Enregistrer', '.mc-prefs-save', true, 300], ['Fermer (clavier)', '.mc-prefs-close', false, 0]]) {
+  const ouvreur = tv ? '.mc-prefs-tile' : '.mc-prefs-open';
+  const p = await pageStub({ __allowPrefs: true }, { tv, pret: ouvreur });
+  const cdp = await p.context().newCDPSession(p);
+  await p.focus(ouvreur);
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.mc-prefs');
+  await p.waitForTimeout(700);
+  await p.focus(bouton);
+  await p.evaluate(() => {
+    window.__ouvertures = 0;
+    new MutationObserver((lots) => lots.forEach((lot) => lot.addedNodes.forEach((n) => {
+      if (n.className === 'mc-prefs-backdrop') { window.__ouvertures++; }
+    }))).observe(document.body, { childList: true });
+  });
+  await entreeBas(cdp);
+  if (ecart) { await p.waitForTimeout(ecart); }
+  const cible = await p.evaluate(() => document.activeElement.className);
+  await entreeBas(cdp);
+  await entreeHaut(cdp);
+  await p.waitForTimeout(400);
+  const vu = await p.evaluate(() => ({ ouvertures: window.__ouvertures,
+    panneaux: document.querySelectorAll('.mc-prefs-backdrop').length }));
+  noterRevue('OK MAINTENU: ' + nom + ' : keydown sans repeat ni keyup sur la tuile, le panneau ne se rouvre jamais',
+    /mc-prefs-(tile|open)/.test(cible) && vu.ouvertures === 0 && vu.panneaux === 0, { cible, vu });
+  await p.close();
+}
+{
+  const p = await pageStub({ __allowPrefs: true }, { tv: true, pret: '.mc-prefs-tile' });
+  const cdp = await p.context().newCDPSession(p);
+  await p.focus('.mc-prefs-tile');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.mc-prefs');
+  await p.waitForTimeout(700);
+  await p.evaluate(() => {
+    const c = document.querySelector('.mc-prefs input[type=checkbox]:not([disabled])');
+    window.__bascules = 0;
+    c.addEventListener('click', () => { window.__bascules++; });
+    c.focus();
+  });
+  const bascules = () => p.evaluate(() => window.__bascules);
+  await p.keyboard.press('Enter');
+  await p.keyboard.press('Enter');
+  const deuxAppuis = await bascules();
+  noterRevue('OK MAINTENU: deux appuis separes (avec keyup), rapproches : deux bascules', deuxAppuis === 2, deuxAppuis);
+  await p.waitForTimeout(500);
+  await entreeBas(cdp);
+  await p.waitForTimeout(500);
+  await entreeBas(cdp);
+  const keyupPerdu = (await bascules()) - deuxAppuis;
+  noterRevue('OK MAINTENU: un keyup perdu ne bloque rien au-dela du delai', keyupPerdu === 2, keyupPerdu);
+  await p.close();
+}
+
+// TV : le message d'erreur et les notes de la fenetre de demande a 1rem, comme leurs voisins. Serveur
+// sans profils ni dossiers : le bouton de choix vide affiche un tiret et ne se selectionne pas.
+{
+  const p = await pageSeerr({ __avance: true });
+  await p.evaluate(() => { document.documentElement.classList.add('layout-tv'); document.documentElement.style.fontSize = '125%'; });
+  await p.waitForFunction(etatSeerr('27205', 'request'));
+  await p.evaluate(() => {
+    const vrai = window.ApiClient.ajax;
+    window.ApiClient.ajax = (req) => req.url.indexOf('MediaCarousel/Seerr/Options') === 0
+      ? Promise.resolve({ Servers: [
+        { Id: 0, Name: 'Illisible', Is4k: false, IsDefault: true, ActiveProfileId: 4, ActiveDirectory: '/a', Profiles: [], RootFolders: [] },
+        { Id: 1, Name: 'Secours', Is4k: false, IsDefault: false, ActiveProfileId: 9, ActiveDirectory: '/b',
+          Profiles: [{ Id: 9, Name: 'HD' }], RootFolders: [{ Path: '/b', FreeSpace: null }] }
+      ] })
+      : vrai(req);
+  });
+  await p.evaluate(() => document.querySelector('.mc-seerr[data-tmdb="27205"]').click());
+  await p.waitForSelector('.mc-seerr-send, .mc-seerr-next');
+  if (await p.$('.mc-seerr-next')) { await p.click('.mc-seerr-next'); }
+  await p.waitForSelector('.mc-seerr-advanced:not([hidden]) .mc-seerr-choice');
+  await p.waitForTimeout(200);
+  const choix = () => p.evaluate(() => Array.from(document.querySelectorAll('.mc-seerr-field'))
+    .filter((f) => f.querySelector('.mc-seerr-choice')).map((f) => {
+      const b = f.querySelector('.mc-seerr-choice');
+      return { options: f.querySelector('select').options.length, texte: b.textContent, inactif: b.disabled };
+    }));
+  const vides = await choix();
+  noterRevue('TV: un choix sans option affiche « — » et ne se selectionne pas',
+    vides.filter((c) => c.options === 0).length === 2
+      && vides.filter((c) => c.options === 0).every((c) => c.texte === '—' && c.inactif)
+      && vides.filter((c) => c.options > 0).every((c) => c.texte !== '' && !c.inactif), vides);
+  const tailles = await p.evaluate(() => {
+    const note = document.createElement('p');
+    note.className = 'mc-seerr-note';
+    note.textContent = 'x';
+    document.querySelector('.mc-seerr-body').appendChild(note);
+    return ['.mc-seerr-message', '.mc-seerr-note'].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize));
+  });
+  noterRevue('TV: message d erreur et notes de la fenetre de demande a 1rem', tailles.join() === '20,20', tailles);
+  await p.evaluate(() => {
+    const serveur = document.querySelector('.mc-seerr-server');
+    serveur.value = '1';
+    serveur.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await p.waitForTimeout(200);
+  const remplis = await choix();
+  noterRevue('TV: un serveur lisible choisi : les choix redeviennent actifs',
+    remplis.every((c) => c.options > 0 && c.texte !== '—' && !c.inactif), remplis);
+  await p.close();
+}
+
 await browser.close();
 
 let failed = 0;
