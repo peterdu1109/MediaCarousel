@@ -1505,6 +1505,8 @@
             'prefs.confirm': 'Confirmer',
             'prefs.unsaved': 'Changements non enregistrés. Ferme à nouveau pour les abandonner.',
             'prefs.empty': 'Rien à montrer pour l\'instant',
+            'prefs.empty.because': 'Part du dernier film ou épisode terminé',
+            'prefs.empty.returning': 'Séries ayant reçu un épisode récemment',
             'prefs.failed': 'Indisponible pour l\'instant',
             'prefs.rows': 'Rangées',
             'prefs.look': 'Apparence',
@@ -1626,6 +1628,8 @@
             'prefs.confirm': 'Confirm',
             'prefs.unsaved': 'Unsaved changes. Close again to discard them.',
             'prefs.empty': 'Nothing to show yet',
+            'prefs.empty.because': 'Based on the last movie or episode you finished',
+            'prefs.empty.returning': 'Series that recently got a new episode',
             'prefs.failed': 'Unavailable for now',
             'prefs.rows': 'Rows',
             'prefs.look': 'Appearance',
@@ -4773,6 +4777,9 @@
         }
     }
 
+    // Rangée cochée mais absente : pour celles-ci, dire d'où viennent leurs titres explique pourquoi.
+    var EMPTY_NOTES = { because: 'prefs.empty.because', returning: 'prefs.empty.returning' };
+
     /**
      * Construit le panneau à partir des valeurs effectives du compte.
      */
@@ -4813,7 +4820,8 @@
             // Une section native est déplaçable mais pas masquable ici : c'est Jellyfin
             // qui décide de sa présence, dans les préférences du compte.
             var checked = toggle ? (opts[toggle] !== false) : true;
-            var note = toggle && checked && !built[id] ? t(failedRows[id] ? 'prefs.failed' : 'prefs.empty') : '';
+            var note = toggle && checked && !built[id]
+                ? t(failedRows[id] ? 'prefs.failed' : EMPTY_NOTES[id] || 'prefs.empty') : '';
 
             // `mc-prefs-band` : une ligne d'arrêts de la télécommande (voir `wirePrefsKeys`).
             html += '<li class="mc-prefs-band" data-row="' + escapeHtml(id) + '">'

@@ -115,6 +115,7 @@ const stub = () => {
           }
         }))
       });
+      if (url.includes('Rows/NeverPlayed') && window.__neverEmpty) return Promise.resolve({ Items: [] });
       if (url.includes('Rows/NeverPlayed')) return Promise.resolve({
         Items: [1, 2, 3].map(i => ({
           Rank: i, Score: 8.5, Name: 'Pepite ' + i,
@@ -3926,10 +3927,11 @@ const enPanneF = await notes({ __returningFail: true, __itemsFail: true });
 noteLotF('LOT F 5: liste en echec (De retour, Parce que) : « Indisponible pour l instant », sans nouveau rendu',
   enPanneF.notes.returning === 'Indisponible pour l\'instant' && enPanneF.notes.because === 'Indisponible pour l\'instant'
     && enPanneF.requetes === 0, enPanneF);
-const sansRien = await notes({ __returningEmpty: true, __noHistory: true });
-noteLotF('LOT F 5: liste vide : « Rien a montrer pour l instant », comme avant',
-  sansRien.notes.returning === 'Rien à montrer pour l\'instant' && sansRien.notes.because === 'Rien à montrer pour l\'instant',
-  sansRien);
+const sansRien = await notes({ __returningEmpty: true, __noHistory: true, __neverEmpty: true });
+noteLotF('LOT F 5: liste vide : « De retour » et « Parce que » disent d ou viennent leurs titres, les autres inchangees',
+  sansRien.notes.returning === 'Séries ayant reçu un épisode récemment'
+    && sansRien.notes.because === 'Part du dernier film ou épisode terminé'
+    && sansRien.notes.neverplayed === 'Rien à montrer pour l\'instant', sansRien);
 const reconstruireF = (vue) => vue.evaluate(() => {
   document.querySelector('#homeTab .homeSectionsContainer').innerHTML =
     '<div class="verticalSection section0"><div class="card" data-type="CollectionFolder">Films</div></div>'
@@ -4681,6 +4683,27 @@ for (const [nom, tv, fermer] of [
   await p.evaluate(() => { window.location.hash = '#/ailleurs'; });
   const parti = await etatPanneau(p);
   noterRevue('NON ENREGISTRE: une navigation ferme le panneau sans le retenir', !parti.ouvert, parti);
+  await p.close();
+}
+
+// Rangee cochee mais absente : la meme chose en anglais.
+{
+  const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  p.on('pageerror', e => errors.push('pageerror(vide en): ' + e.message));
+  await p.goto('file://' + path.join(here, 'home.html'));
+  await p.evaluate(() => {
+    document.documentElement.lang = 'en-us';
+    Object.assign(window, { __allowPrefs: true, __returningEmpty: true, __noHistory: true });
+  });
+  await p.evaluate(stub);
+  await p.evaluate(script);
+  await p.waitForSelector('.mc-prefs-open', { state: 'attached' });
+  await p.waitForTimeout(800);
+  await p.evaluate(() => document.querySelector('.mc-prefs-open').click());
+  const lues = await p.evaluate(() => ['returning', 'because']
+    .map((id) => (document.querySelector('.mc-prefs li[data-row="' + id + '"] .mc-prefs-empty') || {}).textContent));
+  noterRevue('RANGEE ABSENTE (anglais): « De retour » et « Parce que » disent d ou viennent leurs titres',
+    lues.join(' | ') === 'Series that recently got a new episode | Based on the last movie or episode you finished', lues);
   await p.close();
 }
 
