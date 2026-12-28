@@ -4586,6 +4586,104 @@ for (const [nom, bouton, tv, ecart] of [['Fermer', '.mc-prefs-close', true, 0],
   await p.close();
 }
 
+// « Mes rangees » avec des changements non enregistres : la premiere fermeture avertit et place le focus
+// sur « Enregistrer », la seconde abandonne.
+const panneauModifie = async ({ tv = false, modifier = true } = {}) => {
+  const ouvreur = tv ? '.mc-prefs-tile' : '.mc-prefs-open';
+  const p = await pageStub({ __allowPrefs: true }, { tv, pret: ouvreur });
+  await p.click(ouvreur);
+  await p.waitForSelector('.mc-prefs');
+  await p.waitForTimeout(700);
+  if (modifier) { await p.click('.mc-prefs input[type=checkbox]:not([disabled])'); }
+  return p;
+};
+const etatPanneau = async (p) => {
+  await p.waitForTimeout(250);
+  return p.evaluate(() => {
+    const avis = document.querySelector('.mc-prefs-warning');
+    return { ouvert: !!document.querySelector('.mc-prefs'), avis: avis ? avis.textContent : '',
+      surEnregistrer: !!(document.activeElement && document.activeElement.classList.contains('mc-prefs-save')),
+      etape: !!(window.history.state && window.history.state.mcDialog),
+      envois: (window.__ajax || []).length };
+  });
+};
+const retourAppli = (p) => p.evaluate(() => window.history.back());
+const AVIS = 'Changements non enregistrés. Ferme à nouveau pour les abandonner.';
+const averti = (e) => e.ouvert && e.avis === AVIS && e.surEnregistrer && e.etape && e.envois === 0;
+const ferme = (e) => !e.ouvert && !e.etape && e.envois === 0;
+for (const [nom, tv, fermer] of [
+  ['Echap', false, (p) => p.keyboard.press('Escape')],
+  ['Retour de la TV', true, (p) => touche(p, 10009, '')],
+  ['Retour de l appli (popstate)', true, retourAppli],
+  ['bouton Fermer', false, (p) => p.click('.mc-prefs-close')],
+  ['clic a cote', false, (p) => p.mouse.click(5, 5)]]) {
+  const p = await panneauModifie({ tv });
+  await fermer(p);
+  const un = await etatPanneau(p);
+  let deux = null;
+  if (un.ouvert) { await fermer(p); deux = await etatPanneau(p); }
+  noterRevue('NON ENREGISTRE: ' + nom + ' : avertit d abord, abandonne la fois suivante',
+    averti(un) && !!deux && ferme(deux), { un, deux });
+  await p.close();
+  const intact = await panneauModifie({ tv, modifier: false });
+  await fermer(intact);
+  const direct = await etatPanneau(intact);
+  noterRevue('NON ENREGISTRE: ' + nom + ' : sans changement, ferme aussitot', ferme(direct), direct);
+  await intact.close();
+}
+{
+  const p = await panneauModifie();
+  const caseUne = '.mc-prefs input[type=checkbox]:not([disabled])';
+  await p.keyboard.press('Escape');
+  const un = await etatPanneau(p);
+  // Un autre changement : l'avertissement repart de zero.
+  await p.evaluate(() => { const r = document.querySelector('#mc-prefs-scale'); if (!r) { return; } r.value = '60'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  const efface = await etatPanneau(p);
+  await p.keyboard.press('Escape');
+  const encore = await etatPanneau(p);
+  noterRevue('NON ENREGISTRE: modifie apres l avertissement : il s efface, puis revient',
+    averti(un) && efface.ouvert && efface.avis === '' && averti(encore), { un, efface, encore });
+  await p.close();
+  const q = await panneauModifie();
+  await q.keyboard.press('Escape');
+  const avant = await etatPanneau(q);
+  if (avant.ouvert) { await q.click(caseUne); await q.keyboard.press('Escape'); }
+  const origine = await etatPanneau(q);
+  noterRevue('NON ENREGISTRE: revenu a l etat d origine apres l avertissement : ferme sans avertir',
+    averti(avant) && ferme(origine), { avant, origine });
+  await q.close();
+}
+{
+  const p = await panneauModifie({ tv: true });
+  await touche(p, 10009, '');
+  await p.evaluate(() => {
+    const e = new KeyboardEvent('keydown', { key: '', bubbles: true, cancelable: true, repeat: true });
+    Object.defineProperty(e, 'keyCode', { get: () => 10009 });
+    document.activeElement.dispatchEvent(e);
+  });
+  const maintenu = await etatPanneau(p);
+  noterRevue('NON ENREGISTRE: Retour maintenu (repeat) ne vaut pas une seconde fois', averti(maintenu), maintenu);
+  await p.close();
+}
+{
+  const p = await panneauModifie({ tv: true });
+  const cdp = await p.context().newCDPSession(p);
+  await p.focus('.mc-prefs-close');
+  await entreeBas(cdp);
+  await entreeBas(cdp);
+  await entreeHaut(cdp);
+  const ok = await etatPanneau(p);
+  noterRevue('NON ENREGISTRE: OK maintenu sur « Fermer » : avertit, sans enregistrer par la repetition', averti(ok), ok);
+  await p.close();
+}
+{
+  const p = await panneauModifie();
+  await p.evaluate(() => { window.location.hash = '#/ailleurs'; });
+  const parti = await etatPanneau(p);
+  noterRevue('NON ENREGISTRE: une navigation ferme le panneau sans le retenir', !parti.ouvert, parti);
+  await p.close();
+}
+
 await browser.close();
 
 let failed = 0;

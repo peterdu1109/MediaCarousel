@@ -915,6 +915,9 @@
             '.mc-prefs-foot .mc-prefs-reset{margin-left:0;margin-right:auto;}',
             '.mc-prefs-foot .mc-prefs-reset.mc-prefs-confirm{background:#b91c1c;color:#fff;}',
             '.mc-prefs-empty{display:block;font-size:.8em;font-weight:400;color:#94a3b8;}',
+            // Vide, l'avertissement ne prend aucune place ; rempli, il tient sa ligne au-dessus des boutons.
+            '.mc-prefs .mc-prefs-warning{flex:1 0 100%;margin:0;text-align:right;font-size:.9rem;color:#fbbf24;}',
+            '.mc-prefs .mc-prefs-warning:not(:empty){margin-bottom:8px;}',
             '.mc-prefs-foot .mc-prefs-save{background:var(--mc-accent);color:var(--mc-on-accent);',
             'border-color:transparent;box-shadow:0 4px 12px rgba(0,0,0,.3);}',
             '.mc-prefs-foot .mc-prefs-save:hover{background:var(--mc-accent);box-shadow:inset 0 0 0 999px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.3);}',
@@ -943,7 +946,7 @@
             '.layout-tv .mc-seerr-season.mc-seerr-season-locked{opacity:.8;}',
             /* « Mes rangées » aussi : aide, sous-titres, mention sous une rangée et pied à 1rem. */
             '.layout-tv .mc-prefs .mc-prefs-hint,.layout-tv .mc-prefs h3,.layout-tv .mc-prefs .mc-prefs-empty,',
-            '.layout-tv .mc-prefs .mc-prefs-foot button{font-size:1rem;}',
+            '.layout-tv .mc-prefs .mc-prefs-foot button,.layout-tv .mc-prefs .mc-prefs-warning{font-size:1rem;}',
             /* La pastille sélectionnée se distinguait mal de la pastille choisie : elle grossit. */
             '.layout-tv .mc-prefs .mc-prefs-swatch:focus{transform:scale(1.25);}',
             // Le panneau qui défile jusqu'à elle lui garde la place de grossir : sinon son bas était rogné.
@@ -1500,6 +1503,7 @@
             'prefs.save': 'Enregistrer',
             'prefs.reset': 'Réinitialiser',
             'prefs.confirm': 'Confirmer',
+            'prefs.unsaved': 'Changements non enregistrés. Ferme à nouveau pour les abandonner.',
             'prefs.empty': 'Rien à montrer pour l\'instant',
             'prefs.failed': 'Indisponible pour l\'instant',
             'prefs.rows': 'Rangées',
@@ -1620,6 +1624,7 @@
             'prefs.save': 'Save',
             'prefs.reset': 'Reset',
             'prefs.confirm': 'Confirm',
+            'prefs.unsaved': 'Unsaved changes. Close again to discard them.',
             'prefs.empty': 'Nothing to show yet',
             'prefs.failed': 'Unavailable for now',
             'prefs.rows': 'Rows',
@@ -2986,7 +2991,11 @@
         marker.setAttribute('aria-hidden', 'true');
         marker.style.setProperty('display', 'none', 'important');
         backdrop.appendChild(marker);
+        takeHistoryStep();
+    }
 
+    /** L'étape d'historique d'une fenêtre ; rien à faire si elle est déjà là. */
+    function takeHistoryStep() {
         try {
             var state = window.history.state;
 
@@ -4710,6 +4719,13 @@
     function closePreferences(reopen) {
         var open = document.querySelector('.mc-prefs-backdrop');
         if (open) {
+            // Retour d'une appli Android : son étape d'historique est consommée, elle se repose si le
+            // panneau reste. À une autre adresse, c'est une vraie navigation : rien ne la retient.
+            if (reopen && reopen.type === 'popstate' && window.location.href === open.mcHref && holdUnsaved(open)) {
+                takeHistoryStep();
+                return;
+            }
+
             // Le focus était dans le panneau : il revient sur le bouton qui l'a ouvert. Sans
             // cela, il tombait dans le vide, et la télécommande ne déplaçait plus rien.
             var hadFocus = open.contains(document.activeElement);
@@ -4725,6 +4741,35 @@
             if (opener) {
                 opener.focus();
             }
+        }
+    }
+
+    /**
+     * Retour, « Fermer » ou clic à côté avec des changements non enregistrés : la première fois, le
+     * panneau reste, le dit et place le focus sur « Enregistrer » ; la suivante les abandonne.
+     * Renvoie vrai quand le panneau doit rester.
+     */
+    function holdUnsaved(backdrop) {
+        // `Merge` est toujours envoyé : seul, rien n'a changé.
+        if (backdrop.mcWarned || Object.keys(collectPreferences(backdrop)).length === 1) {
+            return false;
+        }
+
+        backdrop.mcWarned = true;
+        backdrop.querySelector('.mc-prefs-warning').textContent = t('prefs.unsaved');
+        backdrop.querySelector('.mc-prefs-save').focus();
+        return true;
+    }
+
+    /** Un réglage touché après l'avertissement : la prochaine fermeture le redira s'il le faut. */
+    function settleWarning(backdrop) {
+        backdrop.mcWarned = false;
+        backdrop.querySelector('.mc-prefs-warning').textContent = '';
+    }
+
+    function requestClosePreferences(backdrop) {
+        if (!holdUnsaved(backdrop)) {
+            closePreferences();
         }
     }
 
@@ -4841,6 +4886,7 @@
             + '</div>'
             + '</div>'
             + '<div class="mc-prefs-foot mc-prefs-band">'
+            + '<p class="mc-prefs-warning" role="alert"></p>'
             + '<button type="button" class="mc-prefs-reset">' + t('prefs.reset') + '</button>'
             + '<button type="button" class="mc-prefs-close">' + t('close') + '</button>'
             + '<button type="button" class="mc-prefs-save">' + t('prefs.save') + '</button>'
@@ -4851,6 +4897,7 @@
         backdrop.innerHTML = html;
         document.body.appendChild(backdrop);
         markDialogInHistory(backdrop);
+        backdrop.mcHref = window.location.href;
         // Sans ce garde, Haut depuis la première case envoie le focus derrière le panneau (tvfocus.js).
         keepFocusInside(backdrop);
         backdrop.mcOpenedAt = Date.now();
@@ -5052,7 +5099,7 @@
 
             // Un clic hors du panneau le ferme, comme n'importe quelle boîte de dialogue.
             if (event.target === backdrop) {
-                closePreferences();
+                requestClosePreferences(backdrop);
                 return;
             }
 
@@ -5060,6 +5107,7 @@
 
             if (move && !move.disabled) {
                 moveRow(backdrop, move);
+                settleWarning(backdrop);
                 return;
             }
 
@@ -5067,11 +5115,12 @@
 
             if (swatch) {
                 pickAccent(backdrop, swatch.getAttribute('data-color'));
+                settleWarning(backdrop);
                 return;
             }
 
             if (event.target.classList.contains('mc-prefs-close')) {
-                closePreferences();
+                requestClosePreferences(backdrop);
                 return;
             }
 
@@ -5126,7 +5175,14 @@
             }
         });
 
+        // `change` en plus d'`input` : un vieux moteur n'envoie pas `input` pour une case.
+        backdrop.addEventListener('change', function () {
+            settleWarning(backdrop);
+        });
+
         backdrop.addEventListener('input', function (event) {
+            settleWarning(backdrop);
+
             if (event.target.id === 'mc-prefs-color') {
                 pickAccent(backdrop, event.target.value);
             } else if (event.target.type === 'range') {
@@ -5137,7 +5193,12 @@
         backdrop.addEventListener('keydown', function (event) {
             if (isCloseKey(event)) {
                 event.preventDefault();
-                closePreferences();
+
+                // Retour maintenu : ses répétitions ne valent pas une seconde fois.
+                if (!event.repeat) {
+                    requestClosePreferences(backdrop);
+                }
+
                 return;
             }
 
