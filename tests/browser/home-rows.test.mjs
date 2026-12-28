@@ -2507,6 +2507,10 @@ const touche = (vue, code, cle) => vue.evaluate(([c, k]) => {
   const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
   Object.defineProperty(e, 'keyCode', { get: () => c });
   (document.activeElement || document.body).dispatchEvent(e);
+  // Un appui complet : la touche est relachee (voir releaseEnter). Un appui maintenu passe par `toucheRep`.
+  const relache = new KeyboardEvent('keyup', { key: k, bubbles: true });
+  Object.defineProperty(relache, 'keyCode', { get: () => c });
+  (document.activeElement || document.body).dispatchEvent(relache);
   return e.defaultPrevented;
 }, [code, cle]);
 const enTv = async (vue) => {
@@ -2581,6 +2585,8 @@ const tvCadres = await tvPrefs.evaluate(() => {
 await tvPrefs.waitForTimeout(650); // l'appui qui a ouvert la fenetre n'est plus maintenu (voir isOpeningEnter)
 const okCase = await touche(tvPrefs, 13, 'Enter');
 const caseApres = await tvPrefs.evaluate(() => document.activeElement.checked);
+// Recochee : sans changement en attente, un seul Retour ferme (voir holdUnsaved).
+await touche(tvPrefs, 13, 'Enter');
 const retourPanneau = await touche(tvPrefs, 10009, '');
 const apresRetour = await tvPrefs.evaluate(() => ({
   panneau: document.querySelectorAll('.mc-prefs-backdrop').length,
@@ -3470,6 +3476,8 @@ await tvMaintenu.waitForTimeout(50);
 await toucheRep(tvMaintenu, 13, 'Enter', false);
 await tvMaintenu.waitForTimeout(100);
 const maintenuCarte = await tvMaintenu.evaluate(() => window.__routes.length);
+// Le maintien se termine par un seul relachement.
+await tvMaintenu.keyboard.up('Enter');
 // Panneau « Mes rangees » : ouvert a la telecommande, on attend la fin de la periode d'ouverture.
 await tvMaintenu.focus('.mc-prefs-tile');
 await tvMaintenu.keyboard.press('Enter');
@@ -3491,6 +3499,9 @@ await toucheRep(tvMaintenu, 13, 'Enter', false);
 await tvMaintenu.waitForTimeout(700);
 await toucheRep(tvMaintenu, 13, 'Enter', false);
 const maintenuEspace = (await tvMaintenu.evaluate(() => window.__bascules)) - maintenuProche;
+await tvMaintenu.keyboard.up('Enter');
+// Trois bascules : une quatrieme rend l'etat d'origine, sinon « Fermer » avertirait (voir holdUnsaved).
+await tvMaintenu.evaluate(() => document.activeElement.click());
 // Fermer, passee l'ouverture, ferme le panneau.
 await tvMaintenu.focus('.mc-prefs-close');
 await tvMaintenu.keyboard.press('Enter');
@@ -4040,6 +4051,8 @@ await sombre.keyboard.press('Tab');
 await sombre.focus('.mc-prefs-close');
 const cadrePanneau = await cadreActif(sombre);
 noteLotF('LOT F 11: au clavier, cadre du panneau sur accent sombre a 3:1', cadrePanneau.style === 'solid' && cadrePanneau.contraste >= 3, cadrePanneau);
+await sombre.click('.mc-prefs-close');
+// Rangees deplacees et decochees plus haut : le premier « Fermer » avertit, le second abandonne.
 await sombre.click('.mc-prefs-close');
 await sombre.keyboard.press('Tab');
 await sombre.focus('.mc-prefs-open');
