@@ -527,6 +527,10 @@ const sorties = await page.evaluate(async () => {
   const r = {};
   poser('GlobalTopFeed', 'Upcoming');
   r.choisi = !q('#hintUpcomingLibrary').hidden;
+  // « Aide » coupee : c'est un avertissement, il reste a l'ecran.
+  q('#mcHintsToggle').click();
+  r.sansAide = q('#hintUpcomingLibrary').getClientRects().length > 0 && !q('#hintFeed').getClientRects().length;
+  q('#mcHintsToggle').click();
   poser('GlobalTopFeed', 'Trending');
   r.revenu = !q('#hintUpcomingLibrary').hidden;
   champs.forEach((id, i) => poser(id, avant[i]));
@@ -1327,6 +1331,8 @@ check('CALCUL DEJA EN COURS: le message distingue des reglages enregistres qui a
 
 check('PROCHAINES SORTIES: choisir la liste montre l avertissement, les tendances le cachent',
   sorties.choisi === true && sorties.revenu === false, sorties);
+check('AIDE COUPEE: l avertissement des prochaines sorties reste visible, les aides non',
+  sorties.sansAide === true, sorties);
 
 check('LOT E 9: un recalcul deja en cours a l ouverture est suivi jusqu a son bilan',
   !/en cours/.test(bilanLotE.valeur), bilanLotE);
