@@ -4707,6 +4707,41 @@ for (const [nom, tv, fermer] of [
   await p.close();
 }
 
+// Ecran bas (telephone a l'horizontale) : l'en-tete et le pied de la fenetre de demande se tassent pour
+// laisser le corps defilant lisible. Au-dessus de 500 px de haut, TV comprise, rien ne change.
+for (const [nom, largeur, hauteur, tv] of [['telephone 812x375', 812, 375, false], ['ordinateur 1280x900', 1280, 900, false],
+  ['TV 960x540', 960, 540, true], ['TV 1920x1080', 1920, 1080, true]]) {
+  const p = await pageSeerr();
+  await p.setViewportSize({ width: largeur, height: hauteur });
+  if (tv) { await p.evaluate(() => document.documentElement.classList.add('layout-tv')); }
+  await p.waitForFunction(etatSeerr('66732', 'request'));
+  await p.evaluate(() => document.querySelector('.mc-seerr[data-tmdb="66732"]').click());
+  await p.waitForSelector('.mc-seerr-send, .mc-seerr-next');
+  if (await p.$('.mc-seerr-next')) { await p.click('.mc-seerr-next'); }
+  await p.waitForSelector('.mc-seerr-pick');
+  await p.waitForTimeout(200);
+  const vu = await p.evaluate(() => {
+    const el = (s) => document.querySelector('.mc-seerr-request ' + s);
+    const dialogue = document.querySelector('.mc-seerr-request').getBoundingClientRect();
+    return {
+      corps: el('.mc-seerr-body').clientHeight, haut: dialogue.top, bas: dialogue.bottom,
+      boutons: Math.min.apply(null, Array.from(document.querySelectorAll('.mc-seerr-request .mc-seerr-foot button'))
+        .map((b) => b.getBoundingClientRect().height)),
+      titre: el('.mc-seerr-title').getBoundingClientRect().height,
+      marges: [getComputedStyle(el('.mc-seerr-head')).paddingTop, getComputedStyle(el('.mc-seerr-foot')).paddingTop],
+      max: getComputedStyle(document.querySelector('.mc-seerr-request')).maxHeight
+    };
+  });
+  if (hauteur < 500) {
+    noterRevue('ECRAN BAS: ' + nom + ' : le corps de la demande garde au moins 200 px, tout reste a l ecran',
+      vu.corps >= 200 && vu.haut >= 0 && vu.bas <= hauteur && vu.boutons >= 36 && vu.titre > 0, vu);
+  } else {
+    noterRevue('ECRAN BAS: ' + nom + ' : en-tete et pied inchanges',
+      vu.marges.join() === '24px,20px' && vu.max === (hauteur * 0.8) + 'px', vu);
+  }
+  await p.close();
+}
+
 await browser.close();
 
 let failed = 0;
@@ -5004,9 +5039,10 @@ check('CLAIR: sur page claire, seule la teinte change — la geometrie tient',
 check('CSS: la feuille produit bien des regles', styling.ruleCount > 25, styling.ruleCount);
 check('CSS: accolades equilibrees', styling.bracesBalanced === true, styling.bracesBalanced);
 // Deux regles de taille reviennent, volontairement (LOT B 30 et 31) : la fenetre des saisons et le
-// panneau « Mes rangees » sur telephone (max-width:480px), que min() ne suffit pas a mettre en page.
-check('CSS: points de rupture de comportement (survol, mouvement reduit, contraste, contraste force) et deux de taille pour le telephone (480 px)',
-  styling.mediaCount === 6, styling.mediaCount);
+// panneau « Mes rangees » sur telephone (max-width:480px), que min() ne suffit pas a mettre en page. Et une
+// en hauteur (max-height:500px) : la fenetre de demande sur un telephone a l'horizontale.
+check('CSS: points de rupture de comportement (survol, mouvement reduit, contraste, contraste force) et trois de taille (480 px de large deux fois, 500 px de haut)',
+  styling.mediaCount === 7, styling.mediaCount);
 
 // Jellyfin RETRECIT ses cartes a certains paliers pour en montrer davantage :
 // une echelle strictement croissante n'a plus de sens. Ce qui doit tenir, a chaque

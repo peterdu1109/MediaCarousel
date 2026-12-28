@@ -786,6 +786,16 @@
             '.mc-seerr-season-state{grid-column:3;grid-row:1 / 3;min-width:0;}',
             '.mc-seerr-season.mc-seerr-all-row{grid-template-columns:40px 1fr;}',
             '.mc-seerr-all-row .mc-seerr-all-label{grid-column:2;}}',
+            /* Écran bas (téléphone à l'horizontale) : l'en-tête et le pied prenaient les deux tiers de la
+               fenêtre, et le corps qui défile n'en gardait qu'une centaine de pixels. La TV (540 px de haut
+               au plus bas) reste au-dessus du seuil. */
+            '@media (max-height:500px){.mc-seerr-dialog{max-height:94vh;}',
+            '.mc-seerr-head{min-height:0;padding:10px 16px;}',
+            '.mc-seerr-title{margin:0;font-size:1.25rem;}',
+            '.mc-seerr-subtitle{font-size:.95rem;-webkit-line-clamp:1;}',
+            '.mc-seerr-body{padding:12px 16px;}',
+            '.mc-seerr-foot{padding:8px 16px;}',
+            '.mc-seerr-foot button{padding:9px 18px;}}',
             '.mc-toast{position:fixed;left:50%;bottom:2em;z-index:10001;width:max-content;max-width:90vw;box-sizing:border-box;',
             'padding:.7em 1.1em;border-radius:8px;background:#1c1c1f;color:#fff;',
             'box-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;',
