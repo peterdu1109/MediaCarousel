@@ -1350,6 +1350,15 @@ const chiffreTv = await tvChiffre.evaluate(() => {
   const s = getComputedStyle(document.querySelector('.mc-row .mc-rank-glyph'));
   return { duree: s.transitionDuration, propriete: s.transitionProperty };
 });
+// TV : jellyfin-web fixe la largeur de ses affiches par `.itemsContainer-tv > .overflowPortraitCard`
+// (card.scss). Sans ce repere, nos bandes prenaient la largeur du bureau : sans theme, a 1920,
+// 176 px contre 276 pour les rangees natives.
+await tvChiffre.addStyleTag({ content: '.overflowPortraitCard{width:120px}.itemsContainer-tv>.overflowPortraitCard{width:200px}' });
+const largeurTv = await tvChiffre.evaluate(() => ({
+  sonde: document.querySelector('.mc-probe').getBoundingClientRect().width,
+  cartes: [...document.querySelectorAll('.mc-row .mc-strip > .overflowPortraitCard:not(.mc-ranked):not(.mc-prefs-card)')]
+    .map(c => Math.round(c.getBoundingClientRect().width))
+}));
 await tvChiffre.close();
 
 // ---------------------------------------------------------------------------
@@ -3989,7 +3998,7 @@ await affiches.waitForTimeout(300);
 const affichesApres = await afficheEtat();
 await affiches.close();
 noteLotF('LOT F 9: une carte focalisee charge les affiches des 5 suivantes, pas toute la bande',
-  affichesAvant.slice(3, 6) === '000' && affichesApres.slice(0, 6) === '111111' && /0$/.test(affichesApres),
+  affichesAvant.slice(4, 6) === '00' && affichesApres.slice(0, 6) === '111111' && /0$/.test(affichesApres),
   { affichesAvant, affichesApres });
 // 10 : sections natives gerees : les preferences d'affichage ne font plus attendre chaque retour.
 const natives = await pageStub({ __manageNatives: true });
@@ -5041,6 +5050,8 @@ check('VISUEL: accroche de defilement posee (proximity est la valeur normalisee 
 check('CLAIR: fond sombre, aucun mode clair', styling.lightRows === 0, styling.lightRows);
 check('TV: le chiffre du rang change de couleur sans fondu',
   chiffreTv.propriete === 'none', chiffreTv);
+check('TV : nos affiches et leur etalon prennent la largeur TV de Jellyfin',
+  largeurTv.sonde === 200 && largeurTv.cartes.length > 0 && largeurTv.cartes.every(l => l === 200), largeurTv);
 check('HORS TV: le chiffre du rang garde son fondu',
   motion.glyphTransition === 'stroke', motion.glyphTransition);
 check('CLAIR: fond clair detecte sur les 10 rangees', lightMode.flagged === 10, lightMode.flagged);

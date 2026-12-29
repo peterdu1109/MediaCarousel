@@ -1041,13 +1041,30 @@
      * ElegantFin stylant `.card-hoverable:hover .cardScalable`.
      */
     function layoutCardClass() {
-        var flags = document.documentElement.className + ' ' + (document.body ? document.body.className : '');
-
-        if (flags.indexOf('layout-tv') !== -1) {
+        if (isTvLayout()) {
             return ' show-focus';
         }
 
-        return flags.indexOf('layout-mobile') !== -1 ? '' : ' card-hoverable';
+        return layoutFlags().indexOf('layout-mobile') !== -1 ? '' : ' card-hoverable';
+    }
+
+    function layoutFlags() {
+        return document.documentElement.className + ' ' + (document.body ? document.body.className : '');
+    }
+
+    function isTvLayout() {
+        return layoutFlags().indexOf('layout-tv') !== -1;
+    }
+
+    /**
+     * Repère que jellyfin-web pose sur ses bandes en mode téléviseur.
+     *
+     * C'est lui qui fixe la largeur des affiches sur TV (`card.scss` :
+     * `.itemsContainer-tv > .overflowPortraitCard`). Sans lui, nos cartes prenaient la largeur du
+     * bureau : sans thème, à 1920 de large, 176 px contre 276 pour les rangées natives.
+     */
+    function tvStripClass() {
+        return isTvLayout() ? ' itemsContainer-tv' : '';
     }
 
     /**
@@ -1358,7 +1375,7 @@
      * carte native. Un étalon soustrait aux règles du thème mentirait.
      */
     function probeStrip() {
-        return '<div class="mc-probe-strip itemsContainer scrollX" aria-hidden="true">'
+        return '<div class="mc-probe-strip itemsContainer scrollX' + tvStripClass() + '" aria-hidden="true">'
             + nativeCard({ name: '', ariaHidden: true, cardClass: 'mc-probe' })
             + '</div>';
     }
@@ -3202,8 +3219,8 @@
             // `scrollX` est la classe que `allowSwipe()` de Jellyfin cherche pour ne pas
             // interpréter un défilement horizontal comme un changement d'onglet ;
             // `itemsContainer` apporte la gouttière entre cartes définie par le thème.
-            + '<div class="mc-strip itemsContainer scrollSlider focuscontainer-x scrollX hiddenScrollX smoothScrollX"'
-            + ' role="list">' + (cardsHtml || '') + '</div>'
+            + '<div class="mc-strip itemsContainer scrollSlider focuscontainer-x scrollX hiddenScrollX smoothScrollX'
+            + tvStripClass() + '" role="list">' + (cardsHtml || '') + '</div>'
             + '<button type="button" class="mc-arrow mc-arrow-next" tabindex="-1" aria-hidden="true">&#10095;</button>'
             + '</div>';
 
